@@ -10,16 +10,6 @@
   template-content
 )
 
-(defun encode-polish-chars (text)
-  (foreach pair '( ("ą" . "&#261;") ("ć" . "&#263;") ("ę" . "&#281;") ("ł" . "&#322;")
-                     ("ń" . "&#324;") ("ó" . "&#243;") ("ś" . "&#347;") ("ź" . "&#378;")
-                     ("ż" . "&#380;") ("Ą" . "&#260;") ("Ć" . "&#262;") ("Ę" . "&#280;")
-                     ("Ł" . "&#321;") ("Ń" . "&#323;") ("Ó" . "&#211;") ("Ś" . "&#346;")
-                     ("Ź" . "&#377;") ("Ż" . "&#379;") )
-    (setq text (vl-string-subst (cdr pair) (car pair) text)))
-  text
-)
-
 (defun create-table-xml (panel-type model-type data row-number partname / table-content row-num
                           project-name color-code panel-type-desc first-data-row last-data-row height-values sheet-type-desc frame-type-desc row-style-id)
   (setq project-name (strcat (extract-project-name-from-filename) partname))
