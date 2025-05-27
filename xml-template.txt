@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:html="http://www.w3.org/TR/REC-html40">
+ <DocumentProperties xmlns="urn:schemas-microsoft-com:office:office">
+  <Author>Wielgosz</Author>
+  <Created>2025-03-30T12:00:00Z</Created>
+ </DocumentProperties>
+ <Styles>
+  <Style ss:ID="Default" ss:Name="Normal">
+   <Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/>
+   <Font ss:Size="14"/>
+  </Style>
+  <Style ss:ID="DefaultCellF">
+    <Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/>
+    <Font ss:FontName="bebas_neue" ss:Bold="1" ss:Size="18"/>
+    <Borders>
+      <Border ss:Position="Bottom" ss:LineStyle="Double" ss:Weight="3" ss:Color="#e8e8e8"/>
+      <Border ss:Position="Left" ss:LineStyle="Double" ss:Weight="3" ss:Color="#e8e8e8"/>
+      <Border ss:Position="Right" ss:LineStyle="Double" ss:Weight="3" ss:Color="#e8e8e8"/>
+      <Border ss:Position="Top" ss:LineStyle="Double" ss:Weight="3" ss:Color="#e8e8e8"/>
+    </Borders>
+  </Style>
+  <Style ss:ID="DefaultCellS">
+    <Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/>
+    <Font ss:FontName="bebas_neue" ss:Bold="1" ss:Size="18"/>
+    <Borders>
+      <Border ss:Position="Bottom" ss:LineStyle="Double" ss:Weight="3" ss:Color="#cccccc"/>
+      <Border ss:Position="Left" ss:LineStyle="Double" ss:Weight="3" ss:Color="#cccccc"/>
+      <Border ss:Position="Right" ss:LineStyle="Double" ss:Weight="3" ss:Color="#cccccc"/>
+      <Border ss:Position="Top" ss:LineStyle="Double" ss:Weight="3" ss:Color="#cccccc"/>
+    </Borders>
+  </Style>
+  <Style ss:ID="Header">
+   <Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/>
+   <Font ss:Bold="1" ss:Size="13"/>
+   <Interior ss:Color="#D9D9D9" ss:Pattern="Solid"/>
+   <Borders>
+    <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/>
+    <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/>
+    <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/>
+   </Borders>
+  </Style>
+  <Style ss:ID="Title">
+   <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+   <Font ss:Bold="1" ss:Size="18"/>
+  </Style>
+  <Style ss:ID="ProjectTitle">
+   <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+   <Font ss:Bold="1" ss:Size="14"/>
+  </Style>
+  <Style ss:ID="PanelType">
+    <Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/>
+    <Font ss:Bold="1" ss:Size="13"/>
+  </Style>
+  <Style ss:ID="ColorStyle">
+  <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+  <Font ss:Bold="1" ss:Size="30"/>
+  <Interior ss:Color="#B8B8B8" ss:Pattern="Solid"/>
+  </Style>
+  <Style ss:ID="Sum">
+   <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+   <Font ss:Bold="1" ss:Size="20"/>
+   <Interior ss:Color="#E6E6E6" ss:Pattern="Solid"/>
+   <Borders>
+    <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/>
+    <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/>
+    <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/>
+   </Borders>
+  </Style>
+  <Style ss:ID="SumCell">
+   <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+    <Font ss:FontName="bebas_neue" ss:Bold="1" ss:Size="18"/>
+   <Interior ss:Color="#E6E6E6" ss:Pattern="Solid"/>
+   <Borders>
+    <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/>
+    <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/>
+    <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/>
+   </Borders>
+  </Style>
+  <Style ss:ID="ThickTopBorder" ss:Name="ThickTopBorder">
+   <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+   <Borders>
+    <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/>
+   </Borders>
+   <Font ss:Size="11"/>
+  </Style>
+ </Styles>
+ <Worksheet ss:Name="Tabela Paneli">
+  <Table ss:ExpandedColumnCount="30" ss:ExpandedRowCount="5">
+   <Column ss:Width="100"/>
+   <Column ss:Width="75"/>
+   <Column ss:Width="75"/>
+   <Column ss:Width="100"/>
+   <Column ss:Width="40"/>
+   <Column ss:Width="50"/>
+   <Column ss:Width="75"/>
+   <Column ss:Width="120"/>
+   <Column ss:Width="60"/>
+   <Column ss:Width="50"/>
+   <Column ss:Width="50"/>
+   <Column ss:Width="12"/>
+   <Column ss:Width="12"/>
+   <Column ss:Width="100"/>
+   <Column ss:Width="75"/>
+   <Column ss:Width="75"/>
+   <Column ss:Width="50"/>
+   <Column ss:Width="30"/>
+   <Column ss:Width="100"/>
+   <Column ss:Width="75"/>
+   <Column ss:Width="50"/>
+   <Column ss:Width="75/>
+   <Column ss:Width="50"/>
+   <Column ss:Width="50"/>
+   <Column ss:Width="150"/>
+   <Row ss:Height="60">
+    <Cell ss:StyleID="Title" ss:MergeAcross="24">
+     <Data ss:Type="String">ZESTAWIENIE PANELI SYSTEMOWYCH GBD</Data>
+    </Cell>
+   </Row>
+   <Row ss:Height="40">
+    <Cell ss:StyleID="Title" ss:MergeAcross="24">
+     <Data ss:Type="String">Przejdź do odpowiedniego arkusza aby zobaczyć szczegóły</Data>
+    </Cell>
+   </Row>
+  </Table>
+ </Worksheet>
+%WORKSHEETS_CONTENT%
+</Workbook>

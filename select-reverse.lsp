@@ -1,0 +1,36 @@
+(defun c:selectreverse ()
+  (setq all_ss (ssget "_X" '((-4 . "<not") (60 . 1) (-4 . "not>"))))
+  (setq inv_ss (ssget "_I"))
+  
+  (if all_ss
+    (progn
+      (setq result_ss (ssadd))
+      (setq i 0)
+      (repeat (sslength all_ss)
+        (setq ent (ssname all_ss i))
+        (if (= (ssmemb ent inv_ss) nil)
+          (setq result_ss (ssadd ent result_ss))
+        )
+        (setq i (1+ i))
+      )
+      (sssetfirst nil result_ss)
+    )
+  )
+  (princ)
+)
+
+(defun c:isiso (/ ss_all ss_visible blk blkName result)
+  (setq ss_all (ssget "_X" '((0 . "INSERT"))))
+  (setq ss_visible (ssget "_X" '((0 . "INSERT") (-4 . "<not") (60 . 1) (-4 . "not>"))))
+  (setq result "")
+  
+  (repeat (setq i (sslength ss_all))
+    (setq blk (ssname ss_all (setq i (1- i))))
+    (setq blkName (cdr (assoc 2 (entget blk))))
+    (setq result (strcat result "\n" blkName ": " (if (ssmemb blk ss_visible) "WIDOCZNY" "UKRYTY")))
+  )
+  
+  (princ (strcat "\n[STATUS BLOKÓW]" result "\n"))
+  (princ (strcat "Razem: " (itoa (sslength ss_all)) ", Widocznych: " (itoa (sslength ss_visible))))
+  (princ)
+)

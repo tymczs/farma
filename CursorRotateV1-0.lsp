@@ -1,0 +1,57 @@
+(defun c:cr ( / a angle-deg e f l o p u v x z )
+  (setq z (trans '(0 0 1) 1 0 t)
+        x (angle '(0 0) (trans (getvar 'ucsxdir) 0 z t))
+  )
+  (while
+    (cond
+      ((or (null u) (= "Object" u))
+        (setq u (getpoint "\nPick point on object: "))
+        (cond
+          ((null (setq l (nentselp u)))
+            (setvar 'snapang 0)
+            (command "._UCS" "_World")
+            nil
+          )
+          ((setq e (car l))
+            (cond
+              ((= (cdr (assoc 0 (entget e))) "LINE")
+                (setq p (entget e)
+                      a (angle (cdr (assoc 10 p)) (cdr (assoc 11 p)))
+                )
+              )
+              (t
+                (cond
+                  ((and (setq o (vlax-ename->vla-object e))
+                       (vlax-property-available-p o 'rotation)
+                       (setq a (vla-get-rotation o))
+                  ))
+                  ((not (vl-catch-all-error-p (setq u (vl-catch-all-apply 'vlax-curve-getclosestpointto (list e (trans u 1 0))))))
+                   (setq a (angle '(0 0) (trans (vlax-curve-getfirstderiv e (vlax-curve-getparamatpoint e u)) 0 z)))
+                  )
+                )
+                (if (caddr l)
+                  (setq f (lambda ( x ) (reverse (cdr (reverse x))))
+                        v (list (cos a) (sin a) 0.0)
+                        v (mapcar '(lambda ( x ) (apply '+ (mapcar '* (f x) v))) (f (caddr l)))
+                        a (angle '(0 0) (trans v 0 z))
+                  )
+                )
+              )
+            )
+            (setq angle-deg (* (/ 180.0 pi) (- a x)))
+            (setvar 'snapang (- a x))
+            (command "._UCS" "_Z" angle-deg)
+            nil
+          )
+          (t
+            (setvar 'snapang 0)
+            (command "._UCS" "_World")
+            nil
+          )
+        )
+      )
+    )
+  )
+  (princ)
+)
+(vl-load-com) (princ)
