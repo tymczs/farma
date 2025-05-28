@@ -129,6 +129,7 @@
 
 (defun c:clean-NS-cache ()
   (setq scene-handles '())
+  (setq handle-to-ent '())
   (setq ss (ssget "X"))
   (if ss
     (progn
@@ -137,6 +138,7 @@
         (setq ent (ssname ss i))
         (setq handle-str (clean-handle ent))
         (setq scene-handles (cons handle-str scene-handles))
+        (setq handle-to-ent (cons (cons handle-str ent) handle-to-ent))
         (setq i (1+ i))
       )
       
@@ -156,9 +158,31 @@
                 (setq cleaned-blocks '())
                 (foreach block-entry blocks-data 
                   (if (member (caddr block-entry) scene-handles)
-                    (setq cleaned-blocks (cons block-entry cleaned-blocks))))
+                    (progn
+                      (setq block-handle (caddr block-entry))
+                      (setq cached-pos (cadddr block-entry))
+                      (setq block-ent (cdr (assoc block-handle handle-to-ent)))
+                      (setq current-pos (get-block-position block-ent))
+                      
+                      (if (not (and (equal (car cached-pos) (car current-pos))
+                                   (equal (cadr cached-pos) (cadr current-pos))))
+                        (progn
+                          (setq pos-diff-x (- (atof (car current-pos)) (atof (car cached-pos))))
+                          (setq pos-diff-y (- (atof (cadr current-pos)) (atof (cadr cached-pos))))
+                          (setq old-snap-pos (atof (cadr block-entry)))
+                          (setq new-snap-pos (+ old-snap-pos pos-diff-x))
+                          (setq updated-block-entry 
+                            (list (car block-entry) 
+                                  (rtos new-snap-pos 2 2) 
+                                  (caddr block-entry) 
+                                  current-pos))
+                          (setq cleaned-blocks (cons updated-block-entry cleaned-blocks)))
+                        (setq cleaned-blocks (cons block-entry cleaned-blocks))))))
+                
                 (if cleaned-blocks
-                  (setq updated-cache (cons (list panel-id panel-pos (reverse cleaned-blocks)) updated-cache))))
+                  (progn
+                    (setq sorted-blocks (sort-list-by-snap-pos (reverse cleaned-blocks)))
+                    (setq updated-cache (cons (list panel-id panel-pos sorted-blocks) updated-cache)))))
               (close file)))))
       
       (setq *NS*-cache (reverse updated-cache))
