@@ -201,13 +201,12 @@
         (setq ent (ssname ss i))
         (setq objname (vla-get-objectname (vlax-ename->vla-object ent)))
         (princ "\n[Reaktor] Możliwe, że blok został zmodyfikowany.")
-        (setq i (1+ i))))))
+        (setq i (1+ i)))))
+)
       
 (defun c:uruchom-blok-reaktor ()
   (vlr-editor-reactor
     nil
     '((:vlr-commandEnded . blok-przemieszczony-po-komendzie)))
-  (princ "\n[Reaktor] Nasłuchiwanie zakończonych komend rozpoczęte."))
-
-
-
+  (princ "\n[Reaktor] Nasłuchiwanie zakończonych komend rozpoczęte.")
+)
