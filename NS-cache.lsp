@@ -1,5 +1,5 @@
-(defun clean-ename (ename)
-  (strcase (vl-string-trim "<> " (substr (vl-princ-to-string ename) 15)))
+(defun clean-handle (ename)
+  (cdr (assoc 5 (entget ename)))
 )
 
 (defun c:init-NS-cache ()
@@ -76,7 +76,7 @@
 )
 
 (defun find-panel-in-cache (panel-ent)
-  (setq panel-id (clean-ename panel-ent))
+  (setq panel-id (clean-handle panel-ent))
   (assoc panel-id *NS*-cache)
 )
 
@@ -89,10 +89,10 @@
 
 (defun update-panel-in-cache (panel-ent panel-name assoc-ent assoc-name snap-pos)
   (load-NS-cache)
-  (setq panel-id (clean-ename panel-ent))
+  (setq panel-id (clean-handle panel-ent))
   (setq panel-pos (get-panel-position panel-ent))
   (setq block-pos (get-block-position assoc-ent))
-  (setq new-block (list assoc-name (rtos snap-pos 2 2) (clean-ename assoc-ent) block-pos))
+  (setq new-block (list assoc-name (rtos snap-pos 2 2) (clean-handle assoc-ent) block-pos))
   (setq panel-entry (find-panel-in-cache panel-ent))
 
   (if panel-entry
@@ -101,7 +101,7 @@
       (setq block-exists nil)
       (setq updated-blocks '())
       (foreach blk existing-blocks
-        (if (equal (caddr blk) (clean-ename assoc-ent))
+        (if (equal (caddr blk) (clean-handle assoc-ent))
           (progn
             (setq updated-blocks (cons new-block updated-blocks))
             (setq block-exists t))
@@ -120,26 +120,23 @@
   (save-NS-cache)
 )
 
-(defun block-exists-p (ename-str)
-  (if (and ename-str (not (equal ename-str "")))
+(defun handle-exists-p (handle-str)
+  (if (and handle-str (not (equal handle-str "")))
     (not (vl-catch-all-error-p 
-      (vl-catch-all-apply 'vlax-ename->vla-object 
-        (list (read (strcat "<Entity name: " ename-str ">"))))))
+      (vl-catch-all-apply 'handent (list handle-str))))
     nil)
 )
 
 (defun c:clean-NS-cache ()
-  (setq scene-enames '())
-  (setq scene-dists '())
+  (setq scene-handles '())
   (setq ss (ssget "X"))
   (if ss
     (progn
       (setq i 0)
       (repeat (sslength ss)
         (setq ent (ssname ss i))
-        (setq blk (vlax-ename->vla-object ent))
-        (setq ename-str (clean-ename ent))
-        (setq scene-enames (cons ename-str scene-enames))
+        (setq handle-str (clean-handle ent))
+        (setq scene-handles (cons handle-str scene-handles))
         (setq i (1+ i))
       )
       
@@ -158,18 +155,13 @@
                 (setq blocks-data (caddr panel-data))
                 (setq cleaned-blocks '())
                 (foreach block-entry blocks-data 
-                  (if (member (caddr block-entry) scene-enames)
+                  (if (member (caddr block-entry) scene-handles)
                     (setq cleaned-blocks (cons block-entry cleaned-blocks))))
                 (if cleaned-blocks
                   (setq updated-cache (cons (list panel-id panel-pos (reverse cleaned-blocks)) updated-cache))))
               (close file)))))
       
       (setq *NS*-cache (reverse updated-cache))
-      (setq file (open cache-file "w"))
-      (if file
-        (progn
-          (foreach panel-entry *NS*-cache
-            (write-line (vl-princ-to-string panel-entry) file))
-          (close file)))
+      (save-NS-cache)
       (princ)))
 )
