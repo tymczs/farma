@@ -1,5 +1,5 @@
 (defun clean-ename (ename)
-  (vl-string-trim "<> " (substr (vl-princ-to-string ename) 15))
+  (strcase (vl-string-trim "<> " (substr (vl-princ-to-string ename) 15)))
 )
 
 (defun c:init-NS-cache ()
@@ -15,6 +15,18 @@
   (strcat (getvar "DWGPREFIX") "NS-cache.txt")
 )
 
+(defun get-panel-position (panel-ent)
+  (setq panel-obj (vlax-ename->vla-object panel-ent))
+  (setq insert-pt (vlax-get panel-obj 'InsertionPoint))
+  (list (rtos (car insert-pt) 2 2) (rtos (cadr insert-pt) 2 2))
+)
+
+(defun get-block-position (block-ent)
+  (setq block-obj (vlax-ename->vla-object block-ent))
+  (setq insert-pt (vlax-get block-obj 'InsertionPoint))
+  (list (rtos (car insert-pt) 2 2) (rtos (cadr insert-pt) 2 2))
+)
+
 (defun load-NS-cache ()
   (setq cache-file (get-cache-path))
   (setq *NS*-cache '())
@@ -24,15 +36,8 @@
       (if file
         (progn
           (while (setq line (read-line file))
-            (setq pipe-pos (vl-string-search "|" line))
-            (if pipe-pos
-              (progn
-                (setq panel-id (read (substr line 1 pipe-pos)))
-                (setq blocks-str (substr line (+ pipe-pos 2)))
-                (setq blocks-data (read blocks-str))
-                (setq *NS*-cache (cons (list panel-id blocks-data) *NS*-cache))
-              )
-            )
+            (setq panel-data (read line))
+            (setq *NS*-cache (cons panel-data *NS*-cache))
           )
           (close file)
         )
@@ -47,19 +52,24 @@
   (if file
     (progn
       (foreach panel-entry *NS*-cache
-        (write-line
-          (strcat
-            "\"" (car panel-entry) "\"|"
-            (vl-princ-to-string
-              (mapcar
-'(lambda (blk)
-   (list
-     (strcat "\"" (car blk) "\"")
-     (strcat "\"" (cadr blk) "\"")
-     (strcat "\"" (caddr blk) "\"")))
-
-                (cadr panel-entry))))
-          file))
+        (setq formatted-entry 
+          (list 
+            (strcat "\"" (car panel-entry) "\"")
+            (list 
+              (strcat "\"" (car (cadr panel-entry)) "\"")
+              (strcat "\"" (cadr (cadr panel-entry)) "\""))
+            (mapcar 
+              '(lambda (blk)
+                 (list
+                   (strcat "\"" (car blk) "\"")
+                   (strcat "\"" (cadr blk) "\"")
+                   (strcat "\"" (caddr blk) "\"")
+                   (list
+                     (strcat "\"" (car (cadddr blk)) "\"")
+                     (strcat "\"" (cadr (cadddr blk)) "\""))))
+              (caddr panel-entry))))
+        (write-line (vl-princ-to-string formatted-entry) file)
+      )
       (close file)
     )
   )
@@ -80,18 +90,31 @@
 (defun update-panel-in-cache (panel-ent panel-name assoc-ent assoc-name snap-pos)
   (load-NS-cache)
   (setq panel-id (clean-ename panel-ent))
-  (setq new-block (list assoc-name (rtos snap-pos 2 2) (clean-ename assoc-ent)))
-  (setq panel-entry (assoc panel-id *NS*-cache))
+  (setq panel-pos (get-panel-position panel-ent))
+  (setq block-pos (get-block-position assoc-ent))
+  (setq new-block (list assoc-name (rtos snap-pos 2 2) (clean-ename assoc-ent) block-pos))
+  (setq panel-entry (find-panel-in-cache panel-ent))
 
   (if panel-entry
-    (setq *NS*-cache
-      (subst
-        (list panel-id
-              (sort-list-by-snap-pos
-                (cons new-block (cadr panel-entry))))
-        panel-entry
-        *NS*-cache))
-    (setq *NS*-cache (cons (list panel-id (list new-block)) *NS*-cache))
+    (progn
+      (setq existing-blocks (caddr panel-entry))
+      (setq block-exists nil)
+      (setq updated-blocks '())
+      (foreach blk existing-blocks
+        (if (equal (caddr blk) (clean-ename assoc-ent))
+          (progn
+            (setq updated-blocks (cons new-block updated-blocks))
+            (setq block-exists t))
+          (setq updated-blocks (cons blk updated-blocks))))
+      (if (not block-exists)
+        (setq updated-blocks (cons new-block updated-blocks)))
+      (setq sorted-blocks (sort-list-by-snap-pos updated-blocks))
+      (setq *NS*-cache
+        (subst
+          (list panel-id panel-pos sorted-blocks)
+          panel-entry
+          *NS*-cache)))
+    (setq *NS*-cache (cons (list panel-id panel-pos (list new-block)) *NS*-cache))
   )
 
   (save-NS-cache)
@@ -129,17 +152,16 @@
           (if file
             (progn
               (while (setq line (read-line file))
-                (setq pipe-pos (vl-string-search "|" line))
-                (if pipe-pos
-                  (progn
-                    (setq panel-id (read (substr line 1 pipe-pos)))
-                    (setq blocks-data (read (substr line (+ pipe-pos 2))))
-                    (setq cleaned-blocks '())
-                    (foreach block-entry blocks-data 
-                      (if (member (caddr block-entry) scene-enames) ;TU 3 ELEMENT BLOCKS-ENTRY ename
-                        (setq cleaned-blocks (cons block-entry cleaned-blocks))))
-                    (if cleaned-blocks
-                      (setq updated-cache (cons (list panel-id (reverse cleaned-blocks)) updated-cache))))))
+                (setq panel-data (read line))
+                (setq panel-id (car panel-data))
+                (setq panel-pos (cadr panel-data))
+                (setq blocks-data (caddr panel-data))
+                (setq cleaned-blocks '())
+                (foreach block-entry blocks-data 
+                  (if (member (caddr block-entry) scene-enames)
+                    (setq cleaned-blocks (cons block-entry cleaned-blocks))))
+                (if cleaned-blocks
+                  (setq updated-cache (cons (list panel-id panel-pos (reverse cleaned-blocks)) updated-cache))))
               (close file)))))
       
       (setq *NS*-cache (reverse updated-cache))
@@ -147,18 +169,7 @@
       (if file
         (progn
           (foreach panel-entry *NS*-cache
-            (write-line
-              (strcat
-                "\"" (car panel-entry) "\"|"
-                (vl-princ-to-string
-                  (mapcar
-                    '(lambda (blk)
-                       (list
-                         (strcat "\"" (car blk) "\"")
-                         (strcat "\"" (cadr blk) "\"")
-                         (strcat "\"" (caddr blk) "\"")))
-                    (cadr panel-entry))))
-              file))
+            (write-line (vl-princ-to-string panel-entry) file))
           (close file)))
       (princ)))
 )
