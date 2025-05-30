@@ -73,6 +73,9 @@
   conf
 )
 
+(defun entity (ss i)(vlax-ename->vla-object (ssname ss i)))
+
+; (defun canvas () )
 
 ;————————————————————GETSET DYNAMIC————————————————————;
 (defun get-attribute-value (blk tag)
