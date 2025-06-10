@@ -1,9 +1,12 @@
-(defun get-visibility-state (distance)
+(defun get-visibility-state (dist ent / pnr)
+  (setq pnr (get-attribute-value ent "PNR"))
   (cond
-    ((and (>= distance 700) (<= distance 1230)) "2 peszle")
-    ((and (>= distance 400) (<= distance 690)) "1 peszel rozciągnięty")
-    ((and (>= distance 200) (<= distance 390)) "1 peszel wyśrodkowany")
-    ((and (>= distance 50) (<= distance 190)) "brak peszli")
+    ((and (>= dist 700) (<= dist 1230) (not(wcmatch pnr "*EI30*"))) "2 peszle")
+    ((and (>= dist 700) (<= dist 1230) (wcmatch pnr "*EI30*")) "2 peszle ei")
+    ((and (>= dist 400) (<= dist 690) (not(wcmatch pnr "*EI30*"))) "1 peszel rozciągnięty")
+    ((and (>= dist 400) (<= dist 690) (wcmatch pnr "*EI30*")) "1 peszel rozciągnięty ei")
+    ((and (>= dist 200) (<= dist 390)) "1 peszel wyśrodkowany")
+    ((and (>= dist 50) (<= dist 190)) "brak peszli")
     (t nil)))
 
 (defun update-visibility (distanceTable)
@@ -18,7 +21,7 @@
             (setq currentState (vlax-get prop 'Value))
             (if (and (not (eq currentState "t")) (not (eq currentState "p")) (not (eq currentState "n")) (not (eq currentState "t kontynuacja")) (not (eq currentState "pn")) (not (eq currentState "kratka")))
               (progn
-                (setq visibilityState (get-visibility-state distanceValue))
+                (setq visibilityState (get-visibility-state distanceValue ent))
                 (if visibilityState
                   (vlax-put prop 'Value visibilityState))))))))))
 
