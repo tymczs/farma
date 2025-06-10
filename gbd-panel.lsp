@@ -2,6 +2,14 @@
   (setq ops (strcase (getstring "\nPodaj operacje (T, P, N, K, F, G, A, B, C, D, E - np. 'FG' dla FLIP STATE3 i FLIP STATE2):
                                 \n T:tabela,P:Panel,N:BezPeszli,K:obrót,F:FlipTabeli,G:FlipWokółPanela,
                                 \n A:TRUEwyoblenie,B:FALSEwyoblenie,C:DługośćPanela,D:TabelaPoDługości,E:TabelaPoWysokości ")))
+  (if (vl-string-search "5" ops)
+    (progn
+      (setq state_choice (getstring "\nWybierz profil (1:nosny, 2:nosny zlicz.1str, 3:nosny zlicz.2str, 4:poprzeczka, 5:poprz.zlicz.1str, 6:poprz.zlicz.2str): "))
+      (setq state_names '("1" "nosny" "2" "nosny zlicowany 1 strona" "3" "nosny zlicowany 2 strony" 
+                        "4" "poprzeczka" "5" "poprzeczka zlicowana 1 strona" "6" "poprzeczka zlicowana 2 strony"))
+      (setq new_state_name (cadr (member state_choice state_names)))
+    )
+  )
   (setq ss (ssget "_I"))
   (if ss
     (progn
@@ -121,8 +129,11 @@
                 )
               )
             )
+            (if (and (vl-string-search "5" ops) new_state_name)
+              (set-parameter-value obj "profil" new_state_name)
+            )
             
-            (if (or (vl-string-search "C" ops) (vl-string-search "D" ops) (vl-string-search "E" ops))
+            (if (or (vl-string-search "C" ops) (vl-string-search "D" ops) (vl-string-search "E" ops) (vl-string-search "X" ops))
               (progn
                 ;; Pobierz wartość liczbową od użytkownika
                 (setq input_value (getreal "\nPodaj wartość dla parametrów Distance: "))
@@ -165,6 +176,15 @@
                             (if (eq (strcase (vla-get-PropertyName prop)) "TABH")
                               (progn
                                 (vla-put-Value prop (vlax-make-variant input_value))
+                              )
+                            )
+                          )
+                          
+                          ;; Obsługa parametru ScTab (opcja X)
+                          (if (vl-string-search "X" ops)
+                            (if (eq (strcase (vla-get-PropertyName prop)) "SCTAB")
+                              (progn
+                                (vla-put-Value prop (vlax-make-variant input_value vlax-vbDouble))
                               )
                             )
                           )
