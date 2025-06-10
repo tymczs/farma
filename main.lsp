@@ -53,7 +53,7 @@
       (while (< i (sslength initial-selection))
         (setq ent (ssname initial-selection i))
         (setq ent-data (entget ent))
-        (if (= (cdr (assoc 8 ent-data)) "GBDROOM")
+        (if (= (cdr (assoc 8 ent-data)) "**GBD**OBSZAR**")
           (progn
             (ssadd ent selected-borders)
             (setq has-selected-gbdroom T)
@@ -64,13 +64,13 @@
     )
   )
   
-  (command "_UNDO" "BEGIN")
+  (command "_.UNDO" "_BEGIN")
   (setq ss (ssget "X" (list (cons 0 "INSERT"))))
-  (setq mtexts (ssget "X" (list (cons 0 "MTEXT") (cons 8 "GBDZAKRES"))))
+  (setq mtexts (ssget "X" (list (cons 0 "MTEXT") (cons 8 "**GBD**ZAKRES**"))))
   
   (if (and has-selected-gbdroom (> (sslength selected-borders) 0))
     (setq borders-layer selected-borders)
-    (setq borders-layer (ssget "_X" (list (cons 8 "GBDROOM"))))
+    (setq borders-layer (ssget "_X" (list (cons 8 "**GBD**OBSZAR**"))))
   )
   
   (if (not borders-layer)
@@ -79,63 +79,109 @@
     )
     (progn
       (setq borders '())
+      (setq grouped-areas '())
+      (setq unnamed-areas '())
+      
       (setq i 0)
-      (setq borders-with-blocks '())
-      (setq non-empty-borders 0)
       (while (< i (sslength borders-layer))
         (setq border (getborder borders-layer i))
         (setq borders (cons border borders))
         (setq i (1+ i))
       )
+      
       (foreach b borders
         (setq ssborder (getpart b ss))
         (if (and ssborder (> (sslength ssborder) 0))
           (progn
-            (setq borders-with-blocks (cons b borders-with-blocks))
-            (setq non-empty-borders (1+ non-empty-borders))
+            (setq partname (get-area-name b mtexts))
+            
+            (if (= partname "")
+              (setq unnamed-areas (cons (list b ssborder) unnamed-areas))
+              (progn
+                (setq existing-group (assoc partname grouped-areas))
+                (if existing-group
+                  (progn
+                    (setq combined-borders (append (cadr existing-group) (list b)))
+                    (setq combined-blocks (combine-selection-sets (caddr existing-group) ssborder))
+                    (setq grouped-areas (subst (list partname combined-borders combined-blocks) existing-group grouped-areas))
+                  )
+                  (setq grouped-areas (cons (list partname (list b) ssborder) grouped-areas))
+                )
+              )
+            )
           )
         )
       )
       
-      (setq borders-with-blocks (reverse borders-with-blocks))
+      (foreach group grouped-areas
+        (setq group-name (car group))
+        (setq group-blocks (caddr group))
+        (ptable group-blocks (strcat " " group-name))
+      )
       
       (setq index 1)
-      (foreach b borders-with-blocks
-        (setq ssborder (getpart b ss))
-        (setq partname "")
-        
-        (if mtexts
-          (progn
-            (setq found-mtext nil)
-            (setq j 0)
-            (while (and (not found-mtext) (< j (sslength mtexts)))
-              (setq mtext-ent (ssname mtexts j))
-              (setq mtext-data (entget mtext-ent))
-              (setq mtext-pos (cdr (assoc 10 mtext-data)))
-              
-              (if (point-in-polygon mtext-pos b)
-                (progn
-                  (setq mtext-obj (vlax-ename->vla-object mtext-ent))
-                  (setq partname (strcat " " (vla-get-TextString mtext-obj)))
-                  (setq found-mtext T)
-                )
-              )
-              (setq j (1+ j))
-            )
-          )
-        )
-        
-        (if (= partname "")
-          (setq partname (strcat "_część_" (itoa index) "_z_" (itoa non-empty-borders)))
-        )
-        
-        (ptable ssborder partname)
+      (setq total-unnamed (length unnamed-areas))
+      (foreach unnamed-area unnamed-areas
+        (setq area-blocks (cadr unnamed-area))
+        (setq default-name (strcat "_część_" (itoa index) "_z_" (itoa total-unnamed)))
+        (ptable area-blocks default-name)
         (setq index (1+ index))
       )
     )
   )
-  (command "_UNDO" "END")
+  (command "_.UNDO" "_END")
   (princ)
+)
+
+(defun get-area-name (border mtexts)
+  (setq partname "")
+  (if mtexts
+    (progn
+      (setq found-mtext nil)
+      (setq j 0)
+      (while (and (not found-mtext) (< j (sslength mtexts)))
+        (setq mtext-ent (ssname mtexts j))
+        (setq mtext-data (entget mtext-ent))
+        (setq mtext-pos (cdr (assoc 10 mtext-data)))
+        
+        (if (point-in-polygon mtext-pos border)
+          (progn
+            (setq mtext-obj (vlax-ename->vla-object mtext-ent))
+            (setq partname (vla-get-TextString mtext-obj))
+            (setq found-mtext T)
+          )
+        )
+        (setq j (1+ j))
+      )
+    )
+  )
+  partname
+)
+
+(defun combine-selection-sets (ss1 ss2)
+  (setq combined-ss (ssadd))
+  
+  (if ss1
+    (progn
+      (setq i 0)
+      (while (< i (sslength ss1))
+        (ssadd (ssname ss1 i) combined-ss)
+        (setq i (1+ i))
+      )
+    )
+  )
+  
+  (if ss2
+    (progn
+      (setq i 0)
+      (while (< i (sslength ss2))
+        (ssadd (ssname ss2 i) combined-ss)
+        (setq i (1+ i))
+      )
+    )
+  )
+  
+  combined-ss
 )
 
 (defun ptable (ss partname / all-data) 
