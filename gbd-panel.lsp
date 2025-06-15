@@ -84,6 +84,16 @@
                     )
                   )
                 )
+                (if (vl-string-search "4" ops)
+                  (if (eq (strcase (vla-get-PropertyName prop)) "FLIP")
+                    (progn
+                      (setq current_state (vlax-variant-value (vla-get-Value prop)))
+                      (setq new_state (if (= current_state 0) 1 0))
+                      (vla-put-Value prop (vlax-make-variant new_state (vlax-variant-type (vla-get-Value prop))))
+                      (vla-update obj)
+                    )
+                  )
+                )
                 (if (vl-string-search "1" ops)
                   (if (eq (strcase (vla-get-PropertyName prop)) "ANGDNR")
                     (progn
