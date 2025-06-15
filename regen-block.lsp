@@ -11,7 +11,7 @@
   (setvar 'ATTDIA 0)
   (setvar 'ATTREQ 0)
 
-  (command "_.UNDO" "BEGIN")
+  (command "_.UNDO" "_BEGIN")
   
   (setq blockPath (base-path-blocks))
   (setq blockFiles (vl-directory-files blockPath "*.*" 1))
@@ -29,7 +29,7 @@
         (while (> (getvar 'CMDACTIVE) 0)
           (command "")
         )
-        (command "_.ERASE" "L" "")
+        (command "_.ERASE" "_L" "")
         (setq loadedCount (1+ loadedCount))
         (princ (strcat "\nZaktualizowano blok: " blockName))
       )
@@ -50,11 +50,11 @@
     )
   )
 
-  (command "_.UNDO" "END")
+  (command "_.UNDO" "_END")
   (setvar 'CMDECHO oldCmdEcho)
   (setvar 'ATTDIA oldAttDia)
   (setvar 'ATTREQ oldAttReq)
-  (command "REGEN")
+  (command "_REGEN")
   
   (princ (strcat "\n\n=== PODSUMOWANIE ==="))
   (princ (strcat "\nzaktualizowano: " (itoa loadedCount) " z " (itoa (length filteredFiles)) " bloków."))
