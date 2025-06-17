@@ -17,10 +17,15 @@
   
   (setq height-values (get-unique-heights data))
   
-  (setq panel-type-desc (strcat "Panele systemowe GBD-" panel-type " " model-type " H=" (format-heights height-values) " mm"))
-  (setq sheet-type-desc (strcat "Blachy do paneli systemowych GBD-" panel-type " " model-type " H=" (format-heights height-values) " mm"))
-  (setq frame-type-desc (strcat "Ramki do paneli systemowych GBD-" panel-type " " model-type " H=" (format-heights height-values) " mm"))
+  (setq panel-type-desc (strcat "Panele systemowe GBD-" panel-type " " model-type ))
+  (setq sheet-type-desc (strcat "Blachy do paneli systemowych GBD-" panel-type " " model-type ))
+  (setq frame-type-desc (strcat "Ramki do paneli systemowych GBD-" panel-type " " model-type ))
 
+  
+;   " H=" (format-heights height-values) " mm"
+; " H=" (format-heights height-values) " mm"
+; " H=" (format-heights height-values) " mm"
+  
   (setq table-content "")
   (setq empty-cell "   <Cell ss:StyleID=\"Default\"><Data ss:Type=\"String\"></Data></Cell>\n")
   

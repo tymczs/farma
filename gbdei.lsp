@@ -1,4 +1,49 @@
-(defun c:gbdei (/ ops ss i ent attr-ent attr-data pnr space-pos new-pnr count attribs)
+(defun process-pnr (pnr ops / space-pos space-pos2 after-second-slash)
+  (setq space-pos (vl-string-search "/" pnr))
+  (cond
+    (space-pos
+      (setq after-second-slash (substr pnr (+ space-pos 2)))
+      (if (and (>= (strlen after-second-slash) 2)
+               (= (substr after-second-slash 1 2) "EI"))
+        (if (= ops "0")
+          (substr pnr 1 space-pos)
+          (strcat (substr pnr 1 (1+ space-pos)) "EI" ops)
+        )
+        (progn
+          (setq space-pos2 (vl-string-search "/" after-second-slash))
+          (if space-pos2
+            (if (= ops "0")
+              (substr pnr 1 (+ space-pos 1 space-pos2))
+              (strcat (substr pnr 1 (+ space-pos 1 space-pos2 1)) "EI" ops)
+            )
+            (if (= ops "0")
+              pnr
+              (strcat pnr "/EI" ops)
+            )
+          )
+        )
+      )
+    )
+    ((and (/= ops "0") (not space-pos))
+      (strcat pnr "/EI" ops)
+    )
+    (t pnr)
+  )
+)
+
+(defun process-ns (pnr ops / space-pos space-pos2 after-first-slash)
+  (setq space-pos (vl-string-search "/" pnr))
+  (cond
+    (space-pos
+      (setq after-first-slash (substr pnr 1 spacepos))
+      (if (and (>= (strlen after-first-slash) 1)
+              (member (substr after-first-slash 1 1) '("N" "W" "O" "P" "K" "B" "R")))
+                (if (= ops "0")
+          (substr pnr 1 space-pos))(progn (print "ss")))))
+)
+
+
+(defun c:gbdei (/ ops ss i ent attr-ent attr-data pnr new-pnr count attribs)
   (setq ops (strcase (getstring "\nPodaj klase przeciwpożarową (0, 15, 30, 60)")))
   (setq count 0)
   (setq ss (ssget "_I"))
@@ -29,20 +74,7 @@
                   
                   (princ (strcat "\nZnaleziono atrybut PNR: " pnr))
                   
-                  (setq space-pos (vl-string-search " " pnr))
-                  
-                  (cond
-                    (space-pos
-                      (if (= ops "0")
-                        (setq new-pnr (substr pnr 1 space-pos))
-                        (setq new-pnr (strcat (substr pnr 1 (1+ space-pos)) "EI" ops))
-                      )
-                    )
-                    ((and (/= ops "0") (not space-pos))
-                      (setq new-pnr (strcat pnr " EI" ops))
-                    )
-                    (t (setq new-pnr pnr))
-                  )
+                  (setq new-pnr (process-pnr pnr ops))
                   (if (/= pnr new-pnr)
                     (progn
                       (princ (strcat "\nZmiana PNR: " pnr " -> " new-pnr))
@@ -58,13 +90,10 @@
               )
             )
           )
-        )
-        (setq i (1+ i))
+        )(setq i (1+ i))
       )
-      (princ (strcat "\nZmodyfikowano atrybuty w " (itoa count) " blokach."))
     )
-  )
-  (princ (strcat "\nOperacja zakończona. Zmodyfikowano " (itoa count) " atrybutów."))
-  (princ)
+  )(princ)
 )
-
+  
+  
