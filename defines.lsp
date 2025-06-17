@@ -78,16 +78,6 @@
 ; (defun canvas () )
 
 ;————————————————————GETSET DYNAMIC————————————————————;
-(defun get-attribute-value (blk tag)
-  (setq attributes (vlax-invoke blk 'GetAttributes))
-  (setq value nil)
-  (foreach attr attributes
-    (if (= (strcase (vla-get-TagString attr)) (strcase tag))
-      (setq value (vla-get-TextString attr))
-    )
-  )
-  value
-)
 (defun get-attributes (blk / attribs result)
   (setq attribs (entget (entnext blk)))
   (setq result nil)
@@ -98,6 +88,16 @@
   )
   
   (reverse result)
+)
+(defun get-attribute-value (blk tag)
+  (setq attributes (vlax-invoke blk 'GetAttributes))
+  (setq value nil)
+  (foreach attr attributes
+    (if (= (strcase (vla-get-TagString attr)) (strcase tag))
+      (setq value (vla-get-TextString attr))
+    )
+  )
+  value
 )
 (defun get-parameter-value (blk tag)
   (vl-catch-all-apply
