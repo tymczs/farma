@@ -506,3 +506,26 @@
 ; wtedy bedziemy musieli dokonac tego samego przemieszczenia na ramce
 
 ; to zadanie trzeba podzielic na
+
+
+(defun c:SumLen ( / sel i ent val total)
+  (setq sel (ssget "_I")) ; pobierz aktualnie zaznaczone obiekty
+  (setq total 0.0)
+
+  (if sel
+    (progn
+      (setq i 0)
+      (while (< i (sslength sel))
+        (setq ent (vlax-ename->vla-object (ssname sel i)))
+        (setq val (get-parameter-value ent "*DŁUGOŚĆ PANELA*"))
+        (if val
+          (setq total (+ total val))
+        )
+        (setq i (1+ i))
+      )
+      (princ (strcat "\nSuma wartości parametru \"Len\": " (rtos total 2 2)))
+    )
+    (princ "\nBrak zaznaczonych obiektów.")
+  )
+  (princ)
+)
