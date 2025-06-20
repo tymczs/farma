@@ -1,31 +1,36 @@
 (defun get-visibility-state (len ent val lenrev stretchrev / pnr warunekP warunekL) 
   (setq pnr (vl-princ-to-string (get-attribute-value ent "PNR"))) 
-  (if (and (eq (type val) 'STR) (wcmatch (strcase val) "*KRATKA*")) 
-    (progn
-      (setq warunekP (> (- (+ (/ len 2.0) (- lenrev 1230)) stretchrev) 280))(print warunekP)(print warunekL)
-      (setq warunekL (< (+ (+ (/ len 2.0) (- lenrev 1230)) stretchrev) (- len 280)))
-      
-      (cond 
-        ((and warunekP warunekL)
-         (cond 
-           ((and (>= len 700) (<= len 1230)) "kratka 2 peszle") 
-           ((and (>= len 200) (<= len 690)) "kratka 1 peszel L") 
-           ((and (>= len 50) (<= len 190)) "kratka brak peszli")))
+  (setq elementType (cond 
+                    ((wcmatch (strcase val) "*KRATKA*") "kratka")
+                    ((wcmatch (strcase val) "*DRZWICZKI REWIZYJNE*") "drzwiczki rewizyjne")
+                    (t nil)))
+
+  (if (and (eq (type val) 'STR) elementType)
+      (progn
+        (setq warunekP (> (- (+ (/ len 2.0) (- lenrev 1230)) stretchrev) 280))(print warunekP)(print warunekL)
+        (setq warunekL (< (+ (+ (/ len 2.0) (- lenrev 1230)) stretchrev) (- len 280)))
         
-        ((or warunekP warunekL)
-         (cond 
-           ((not warunekP) 
-            (if (and (>= len 200) (<= len 1230)) 
-              "kratka 1 peszel L" 
-              (if (and (>= len 50) (<= len 190)) "kratka brak peszli")))
-           ((not warunekL) 
-            (if (and (>= len 200) (<= len 1230)) 
-              "kratka 1 peszel P" 
-              (if (and (>= len 50) (<= len 190)) "kratka brak peszli")))))
-        
-        (t 
-         (if (and (>= len 50) (<= len 190)) 
-           "kratka brak peszli")))) 
+        (cond 
+          ((and warunekP warunekL)
+          (cond 
+            ((and (>= len 700) (<= len 1230)) (strcat elementType " 2 peszle")) 
+            ((and (>= len 200) (<= len 690)) (strcat elementType " 1 peszel L")) 
+            ((and (>= len 50) (<= len 190)) (strcat elementType " brak peszli"))))
+          
+          ((or warunekP warunekL)
+          (cond 
+            ((not warunekP) 
+              (if (and (>= len 200) (<= len 1230)) 
+                (strcat elementType " 1 peszel L") 
+                (if (and (>= len 50) (<= len 190)) (strcat elementType " brak peszli"))))
+            ((not warunekL) 
+              (if (and (>= len 200) (<= len 1230)) 
+                (strcat elementType " 1 peszel P") 
+                (if (and (>= len 50) (<= len 190)) (strcat elementType " brak peszli"))))))
+          
+          (t 
+          (if (and (>= len 50) (<= len 190)) 
+            (strcat elementType " brak peszli")))))
   (cond 
     ((and (>= len 700) (<= len 1230) (not (wcmatch pnr "*EI30*"))) "2 peszle") 
     ((and (>= len 700) (<= len 1230) (wcmatch pnr "*EI30*")) "2 peszle ei") 
@@ -43,10 +48,10 @@
     (setq dynProps (vlax-invoke ent 'GetDynamicBlockProperties)) 
     (setq lenrev (get-parameter-value ent "LenRev") 
           stretchrev (get-parameter-value ent "StretchRev") 
-          len (get-parameter-value ent "Len")) 
+          len (get-parameter-value ent "*DŁUGOŚĆ PANELA*")) 
     (if dynProps 
       (foreach prop dynProps 
-        (if (= (vlax-get prop 'PropertyName) "widoczność peszli") 
+        (if (= (vlax-get prop 'PropertyName) "variants") 
           (progn 
             (setq currentState (vlax-get prop 'Value)) 
             (if (not (member currentState '("t" "p" "n" "t kontynuacja" "pn"))) 
@@ -62,6 +67,36 @@
 (defun c:peszle () 
   (setq ss (ssget "X" (list (cons 0 "INSERT")))) 
   (update-visibility ss) 
-  (princ "\nZmieniono widoczność peszli dla odpowiednich bloków.") 
+  (princ "\nZmieniono variants dla odpowiednich bloków.") 
   (princ) 
+)
+
+(defun block-callback (calling-reactor command-list)
+  (setq cmdname (car command-list))
+  (if (or (= cmdname "INSERT") (= cmdname "-INSERT"))
+    (progn
+      (setq ss (ssget "L"))
+      (if ss
+        (progn
+          (setq ent (ssname ss 0))
+          (setq entdata (entget ent))
+          (if (and entdata
+                   (eq (cdr (assoc 0 entdata)) "INSERT")
+                   (wcmatch (cdr (assoc 2 entdata)) "*GBD panel*"))
+            (progn
+              (setq newdata (subst (cons 8 "GBD panele") (assoc 8 entdata) entdata))
+              (entmod newdata)
+            )
+          )
+        )
+      )
+    )
+  )
+)
+
+(defun c:gbdreactor ()
+  (if (boundp 'blkreactor) (vlr-remove blkreactor))
+  (setq blkreactor (vlr-command-reactor nil '((:vlr-commandEnded . block-callback))))
+  (princ "\nReactor zaladowany.")
+  (princ)
 )
