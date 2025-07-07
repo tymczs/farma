@@ -63,6 +63,10 @@
                   ""
                   "0" 
                   "" 
+                  ""
+                  ""
+                  ""
+                  ""
                   "0" 
                   "0"
                   "0"))
@@ -136,7 +140,7 @@
     (establish-dim-group n-dimension-groups)
   )
   
-  (setq sum_row (list "SUMA" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" ))
+  (setq sum_row (list "SUMA" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" ""))
   (setq tableData (cons sum_row tableData))
   (reverse tableData)
 )

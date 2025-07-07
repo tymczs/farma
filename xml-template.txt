@@ -45,7 +45,7 @@
    </Borders>
   </Style>
   <Style ss:ID="Title">
-   <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+   <Alignment ss:Horizontal="Center" ss:Vertical="Center"  ss:WrapText="1"/>
    <Font ss:Bold="1" ss:Size="18"/>
   </Style>
   <Style ss:ID="ProjectTitle">
@@ -90,39 +90,46 @@
   </Style>
  </Styles>
  <Worksheet ss:Name="Tabela Paneli">
-  <Table ss:ExpandedColumnCount="30" ss:ExpandedRowCount="5">
-   <Column ss:Width="100"/>
-   <Column ss:Width="75"/>
-   <Column ss:Width="75"/>
-   <Column ss:Width="100"/>
-   <Column ss:Width="40"/>
-   <Column ss:Width="50"/>
-   <Column ss:Width="75"/>
-   <Column ss:Width="360"/>
-   <Column ss:Width="60"/>
-   <Column ss:Width="50"/>
-   <Column ss:Width="50"/>
-   <Column ss:Width="12"/>
-   <Column ss:Width="12"/>
-   <Column ss:Width="100"/>
-   <Column ss:Width="75"/>
-   <Column ss:Width="75"/>
-   <Column ss:Width="50"/>
-   <Column ss:Width="30"/>
-   <Column ss:Width="100"/>
-   <Column ss:Width="75"/>
-   <Column ss:Width="50"/>
-   <Column ss:Width="75/>
-   <Column ss:Width="50"/>
-   <Column ss:Width="50"/>
-   <Column ss:Width="150"/>
+  <Table ss:ExpandedColumnCount="100" ss:ExpandedRowCount="5">
+    <Column ss:Width="100"/>
+    <Column ss:Width="75"/>
+    <Column ss:Width="75"/>
+    <Column ss:Width="100"/>
+    <Column ss:Width="40"/>
+    <Column ss:Width="50"/>
+    <Column ss:Width="75"/>
+    <Column ss:Width="120"/>
+    <Column ss:Width="120"/>
+    <Column ss:Width="120"/>
+    <Column ss:Width="120"/>
+    <Column ss:Width="120"/>
+    <Column ss:Width="50"/>
+    <Column ss:Width="50"/>
+    <Column ss:Width="12"/>
+    <Column ss:Width="12"/>
+    <Column ss:Width="100"/>
+    <Column ss:Width="75"/>
+    <Column ss:Width="75"/>
+    <Column ss:Width="50"/>
+    <Column ss:Width="30"/>
+    <Column ss:Width="100"/>
+    <Column ss:Width="75"/>
+    <Column ss:Width="50"/>
+    <Column ss:Width="75"/>
+    <Column ss:Width="50"/>
+    <Column ss:Width="50"/>
+    <Column ss:Width="120"/>
+    <Column ss:Width="120"/>
+    <Column ss:Width="120"/>
+    <Column ss:Width="120"/>
+    <Column ss:Width="120"/>
    <Row ss:Height="60">
-    <Cell ss:StyleID="Title" ss:MergeAcross="24">
+    <Cell ss:StyleID="Title" ss:MergeAcross="50">
      <Data ss:Type="String">ZESTAWIENIE PANELI SYSTEMOWYCH GBD</Data>
     </Cell>
    </Row>
    <Row ss:Height="40">
-    <Cell ss:StyleID="Title" ss:MergeAcross="24">
+    <Cell ss:StyleID="Title" ss:MergeAcross="50">
      <Data ss:Type="String">Przejdź do odpowiedniego arkusza aby zobaczyć szczegóły</Data>
     </Cell>
    </Row>

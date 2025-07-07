@@ -1,0 +1,313 @@
+(defun encode-polish-chars (text)
+  (foreach pair '( ("ą" . "&#261;") ("ć" . "&#263;") ("ę" . "&#281;") ("ł" . "&#322;")
+                    ("ń" . "&#324;") ("ó" . "&#243;") ("ś" . "&#347;") ("ź" . "&#378;")
+                    ("ż" . "&#380;") ("Ą" . "&#260;") ("Ć" . "&#262;") ("Ę" . "&#280;")
+                    ("Ł" . "&#321;") ("Ń" . "&#323;") ("Ó" . "&#211;") ("Ś" . "&#346;")
+                    ("Ź" . "&#377;") ("Ż" . "&#379;") )
+    (setq text (vl-string-subst (cdr pair) (car pair) text)))
+  text
+)
+
+(defun get-block-name (obj)
+  (if (= (vla-get-ObjectName obj) "AcDbBlockReference")
+    (vla-get-Name obj)
+    ""
+  )
+) 
+
+(defun get-attribute-value (blk tag)
+  (vl-catch-all-apply
+    (function
+      (lambda ()
+        (if (and blk (= (vla-get-HasAttributes blk) :vlax-true))
+          (progn
+            (setq attribs (vlax-invoke blk 'GetAttributes))
+            (setq value nil)
+            (foreach att attribs
+              (if (= (vla-get-TagString att) tag)
+                (setq value (vla-get-TextString att))
+              )
+            )
+            value
+          )
+        )
+      )
+    )
+  )
+)
+
+(defun get-parameter-value (blk tag)
+  (vl-catch-all-apply
+    (function
+      (lambda ()
+        (if blk
+          (progn
+            (setq dyn-props (vlax-invoke blk 'GetDynamicBlockProperties))
+            (setq value nil)
+            (foreach prop dyn-props
+              (if (= (vla-get-PropertyName prop) tag)
+                (setq value (vlax-get prop 'Value))
+              )
+            )
+            value
+          )
+        )
+      )
+    )
+  )
+)
+
+(defun gbd-project (/ found)
+  (setq ss (ssget "_X" '((0 . "INSERT"))))
+  (if ss
+    (progn
+      (setq i 0 found nil)
+      (while (and (< i (sslength ss)) (not found))
+        (setq ent (vlax-ename->vla-object (ssname ss i)))
+        (setq blkName (get-block-name ent))
+        (if (or (wcmatch blkName "GBD projekt") (and (wcmatch blkName "U*") (wcmatch (get-attribute-value ent "Nazwa") "GBD projekt")))
+          (setq found (get-attribute-value ent "podwalina"))
+        )
+        (setq i (1+ i))
+      )
+    )
+  )
+  found
+)
+
+(defun calculate-panel-widths ()
+  (setq sum-width 0)
+  (setq panel-count 0)
+  (setq ss (ssget "_X" '((0 . "INSERT"))))
+  (if ss (progn
+      (setq i 0)
+      (repeat (sslength ss)
+        (setq ent (vlax-ename->vla-object (ssname ss i)))
+        (setq blkName (get-block-name ent))
+        (setq state (get-parameter-value ent "widoczność peszli"))
+        (if (and (or (= blkName "GBD panele 50") 
+                (= blkName "GBD panele 60") 
+                (= blkName "GBD panele GK"))
+                 (not(or(= state "t")(= state "p")(= state "n")(= state "pn")(= state "t kontynuacja"))))
+          (progn
+            (setq width-value (get-attribute-value ent "PSZER"))
+            (if width-value (progn
+                (setq width-num (atof width-value))
+                (setq sum-width (+ sum-width width-num))
+                (setq panel-count (1+ panel-count))
+              )
+            )
+          )
+        )
+        (setq i (1+ i))
+      )
+    )
+  )
+  (list sum-width panel-count)
+)
+
+(defun c:wxml (/ filepath file style-content project-name headers)
+  (setq filepath "C:/Users/gbd_w/Desktop/autolisp/appstart/test.xml")
+  (setq project-name "GBD-project")
+  (setq headers '("Asortyment" "Ilość" "Opis"))
+  (setq podwalina (gbd-project))
+  (setq contents (List podwalina "Wyoblenie podwójne(całe)" "Wyoblenie pojedyncze poziome" "Wyoblenie pojedyncze pionowe" "Wyoblenie wieszakowe(WW)" "Panele" "Łącznik do paneli" "Słup narożny" "Serca" "Korony" 
+                          "Zaślepka do wyobleń" "Zaślepka pod wyoblenia pionowe" "Zaślepka pod słup narożny" "Szyby do ścian" "Drzwi" "Ościeżnica" "Akcesoria do drzwi" 
+                          "Zaślepka montażowa do drzwi" "Okno podawcze" "Ceówka aluminowa" "Kątownik aluminiowy" "Płaskownik aluminiowy" "Płaskownik z ceówką aluminiowy" 
+                          "Ceownik stalowy" "'T' stalowa" "Kątownik stalowy" "Płaskownik stalowy" "Rozeta" "Podkładka dystansowa" "Kołki" "Wkręty" "Silikon" "Aceton" "Dokumentacja" "Inne"))
+  (setq block-calculations (calculate-panel-widths))
+  (setq total-width (nth 0 block-calculations))
+  (setq total-count (nth 1 block-calculations))
+  (if (findfile filepath) 
+    (vl-file-delete filepath)
+  )
+  (defun border-content (pos w) (strcat "<Border ss:Position=\""pos"\" ss:LineStyle=\"Continuous\" ss:Weight=\""(itoa w)"\"/>"))
+  (setq style-content (strcat 
+          "<Style ss:ID=\"Default\" ss:Name=\"Normal\">
+            <Alignment ss:Vertical=\"Center\" ss:Horizontal=\"Center\"/>
+          </Style>
+          <Style ss:ID=\"Title\">
+            <Alignment ss:Vertical=\"Center\" ss:Horizontal=\"Center\" ss:WrapText=\"1\"/>
+            <Font ss:Bold=\"1\" ss:Size=\"22\"/>
+            <Interior ss:Color=\"#D3D3D3\" ss:Pattern=\"Solid\"/>
+          </Style>      
+          <Style ss:ID=\"Headers\">
+            <Alignment ss:Horizontal=\"Center\" ss:Vertical=\"Center\" ss:WrapText=\"1\"/>
+            <Font ss:Bold=\"1\" ss:Size=\"14\"/>
+            <Interior ss:Color=\"#D9D9D9\" ss:Pattern=\"Solid\"/>
+            <Borders>
+              "(border-content "Bottom" 1)"
+              "(border-content "Left" 1)"
+              "(border-content "Top" 1)"
+              "(border-content "Right" 1)"
+            </Borders>
+          </Style>
+          <Style ss:ID=\"Contents\">
+            <Alignment ss:Horizontal=\"Center\" ss:Vertical=\"Center\" ss:WrapText=\"1\"/>
+            <Font ss:Bold=\"1\" ss:Size=\"12\"/>
+            <Interior ss:Color=\"#E9E9E9\" ss:Pattern=\"Solid\"/>
+          </Style>")
+  )
+  
+  (setq file (open filepath "w"))
+  (setq wl (lambda (text) (write-line text file)))
+  (defun cell (text style ma typo)
+      (wl (strcat "<Cell ss:StyleID=\"" style "\" ss:MergeAcross=\"" (itoa ma) "\">"))
+      (wl (strcat "<Data ss:Type=\"" typo "\">"))
+      (wl (encode-polish-chars (vl-string-translate "\n" "&#10;" text)))
+      (wl "</Data>")
+      (wl "</Cell>")
+  )
+  (if file (progn 
+      (wl "<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
+      (wl "<?mso-application progid=\"Excel.Sheet\"?>")
+      (wl "<Workbook xmlns=\"urn:schemas-microsoft-com:office:spreadsheet\"")
+      (wl " xmlns:o=\"urn:schemas-microsoft-com:office:office\"")
+      (wl " xmlns:x=\"urn:schemas-microsoft-com:office:excel\"")
+      (wl " xmlns:ss=\"urn:schemas-microsoft-com:office:spreadsheet\">")
+      (wl "<Styles>")
+      (wl style-content)
+      (wl "</Styles>")
+      (wl "<Worksheet ss:Name=\"Arkusz1\">")
+      (wl "<Table ss:ExpandedColumnCount=\"100\" ss:ExpandedRowCount=\"100\">")
+             
+      (setq col-widths '(120 110 60))
+      (foreach width col-widths
+        (wl (strcat "<Column ss:Width=\"" (itoa width) "\"/>"))
+      )
+      
+      (wl "<Row ss:Height=\"50\">")
+        (cell project-name "Title" 2 "String")
+      (wl "</Row>")
+      (wl "<Row ss:Height=\"50\">")
+        (cell (nth 0 headers) "Headers" 0 "String")
+        (cell (nth 1 headers) "Headers" 0 "String")
+        (cell (nth 2 headers) "Headers" 0 "String")
+      (wl "</Row>")
+      (foreach content contents 
+        (wl "<Row ss:Height=\"50\">")
+          (cell content "Contents" 0 "String")
+          (cond 
+            ((= content podwalina) 
+              (cell (strcat (rtos (/ total-width 1000) 2 2)"m.b.") "Contents" 0 "String")
+            )
+            ((= content "Wyoblenie podwójne(całe)") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Wyoblenie pojedyncze poziome") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Wyoblenie pojedyncze pionowe") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Wyoblenie wieszakowe(WW)") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Panele") 
+              (cell (itoa total-count) "Contents" 0 "String")
+            )
+            ((= content "Łącznik do paneli") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Słup narożny") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Serca") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Korony") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Zaślepka do wyobleń") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Zaślepka pod wyoblenia pionowe") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Zaślepka pod słup narożny") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Szyby do ścian") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Drzwi") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Ościeżnica") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Akcesoria do drzwi") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Zaślepka montażowa do drzwi") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Okno podawcze") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Ceówka aluminowa") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Kątownik aluminiowy") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Płaskownik aluminiowy") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Płaskownik z ceówką aluminiowy") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Ceownik stalowy") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "'T' stalowa") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Kątownik stalowy") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Płaskownik stalowy") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Rozeta") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Podkładka dystansowa") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Kołki") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Wkręty") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Silikon") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Aceton") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Dokumentacja") 
+              (cell "text" "Contents" 0 "String")
+            )
+            ((= content "Inne") 
+              (cell "text" "Contents" 0 "String")
+            )
+          )
+        (wl "</Row>")
+      )
+      
+      (wl "</Table>")
+      (wl "</Worksheet>")
+      (wl "</Workbook>")
+      
+      (close file)
+      (princ "\nUtworzono Excel")
+    )
+    (if (findfile filepath)
+      (princ "\nZamknij włączony Excel")
+      (princ "\nNie można utworzyć Excel")
+    )
+  )
+  (princ)
+)
