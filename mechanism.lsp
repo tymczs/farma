@@ -49,29 +49,45 @@
   (list (if status-state status-state "") width-value height-value (if index index "") second-blk)
 )
 
-(defun process-dimension-group (dimension-group / dimension-key height-value width-value countValue row)
+(defun process-dimension-group (dimension-group / dimension-key height-value width-value countValue row panel-prefix DOT-WG-RYS DOT-PESZLE DOT-WZMOC DOT-OTWOR DOT-WODNY)
   (setq dimension-key (car dimension-group))
   (setq height-value (car dimension-key))
   (setq width-value (cadr dimension-key))
   (setq countValue (cdr dimension-group))
   (setq panel-prefix (caddr dimension-key))
-  (setq row (list panel-prefix
+
+  (setq DOT-PESZLE (if (and panel-prefix (vl-string-search "/P" panel-prefix)) "&#9679;" "&#0151"))
+  (setq DOT-WZMOC (if (and panel-prefix (vl-string-search "/W" panel-prefix)) "&#9679;" "&#0151"))
+  (setq DOT-OTWOR (if (and panel-prefix (vl-string-search "/O" panel-prefix)) "&#9679;" "&#0151"))
+  (setq DOT-WODNY (if (and panel-prefix (vl-string-search "/K" panel-prefix)) "&#9679;" "&#0151"))
+
+  (setq DOT-WG-RYS (if (or (equal DOT-PESZLE "&#9679;")
+                           (equal DOT-WZMOC "&#9679;")
+                           (equal DOT-OTWOR "&#9679;")
+                           (equal DOT-WODNY "&#9679;"))
+                      "&#9679;"
+                      "&#0151"
+                   ))
+
+  (setq row (list 
+                  panel-prefix
                   (itoa (fix width-value)) 
                   (itoa (fix height-value)) 
                   "0" 
                   (itoa countValue) 
                   ""
                   "0" 
-                  "" 
-                  ""
-                  ""
-                  ""
-                  ""
+                  DOT-WG-RYS
+                  DOT-PESZLE
+                  DOT-WZMOC
+                  DOT-OTWOR
+                  DOT-WODNY
                   "0" 
                   "0"
                   "0"))
   row
 )
+
 
 (defun establish-dim-group (dimension-groups)
   (foreach dimension-group dimension-groups
@@ -140,7 +156,7 @@
     (establish-dim-group n-dimension-groups)
   )
   
-  (setq sum_row (list "SUMA" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" ""))
+  (setq sum_row (list "SUMA" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" ""))
   (setq tableData (cons sum_row tableData))
   (reverse tableData)
 )

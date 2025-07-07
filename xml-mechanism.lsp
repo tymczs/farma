@@ -30,7 +30,7 @@
   (add-content "   <Cell ss:StyleID=\"ProjectTitle\" ss:MergeAcross=\"3\">\n")
   (add-content (strcat "   <Data ss:Type=\"String\">" project-name "</Data>\n"))
   (add-content "   </Cell>\n")
-  (add-content "   <Cell ss:StyleID=\"ColorStyle\" ss:MergeAcross=\"7\" ss:MergeDown=\"2\">\n")
+  (add-content "   <Cell ss:StyleID=\"ColorStyle\" ss:MergeAcross=\"10\" ss:MergeDown=\"2\">\n")
   (add-content (strcat "   <Data ss:Type=\"String\">" color-code "</Data>\n"))
   (add-content "   </Cell>\n")
   (add-content empty-cell)
@@ -42,7 +42,7 @@
   (add-content "   <Cell ss:StyleID=\"ProjectTitle\" ss:MergeAcross=\"3\">\n")
   (add-content (strcat "   <Data ss:Type=\"String\">" project-name "</Data>\n"))
   (add-content "   </Cell>\n")
-  (add-content "   <Cell ss:StyleID=\"ColorStyle\" ss:MergeAcross=\"2\" ss:MergeDown=\"2\">\n")
+  (add-content "   <Cell ss:Index=\"27\" ss:StyleID=\"ColorStyle\" ss:MergeAcross=\"6\" ss:MergeDown=\"2\">\n")
   (add-content (strcat "   <Data ss:Type=\"String\">" color-code "</Data>\n"))
   (add-content "   </Cell>\n")
   (add-content "   </Row>\n")
@@ -54,7 +54,7 @@
   (add-content "   <Cell ss:Index=\"18\" ss:StyleID=\"PanelType\" ss:MergeAcross=\"3\" ss:MergeDown=\"1\">\n")
   (add-content (strcat "   <Data ss:Type=\"String\">" sheet-type-desc "</Data>\n"))
   (add-content "    </Cell>\n")
-  (add-content "   <Cell ss:Index=\"27\" ss:StyleID=\"PanelType\" ss:MergeAcross=\"3\" ss:MergeDown=\"1\">\n")
+  (add-content "   <Cell ss:Index=\"23\" ss:StyleID=\"PanelType\" ss:MergeAcross=\"3\" ss:MergeDown=\"1\">\n")
   (add-content (strcat "   <Data ss:Type=\"String\">" frame-type-desc "</Data>\n"))
   (add-content "    </Cell>\n")
   (add-content "   </Row>\n")
@@ -126,6 +126,36 @@
 
   (add-content (strcat "   </Row>\n"))
   (add-content (strcat "   <Row ss:Index=\"" (itoa (+ 4 row-number)) "\" ss:Height=\"50\">\n"))
+  (add-content "   <Cell ss:Index=\"8\" ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">WG RYS</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">PESZLE</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">WZMOC</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">OTWOR</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">WODNY</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:Index=\"29\" ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">WG RYS</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">PESZLE</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">WZMOC</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">OTWOR</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">WODNY</Data>\n")
+  (add-content "   </Cell>\n")
   (add-content "   </Row>\n")
   (setq data-rows (cdr data))
   (setq first-data-row (+ 5 row-number))
@@ -192,7 +222,7 @@
         ((= col-index 6) "=RC[-3]*RC[-2]")
         ((= col-index 12) "=(RC[-11]+RC[-10])*2*RC[-8]/1000")
         ((= col-index 13) "=RC[-11]*RC[-9]/1000*2")
-        ((= col-index 14) "=RC[-13]*RC[-10]/1000")
+        ((= col-index 14) "=RC[-13]*RC[-10]/1000*2")
       )
     )
     
@@ -206,15 +236,20 @@
         ((and is-sum-row (= col-index 3))
         (add-content (strcat (add-cell-formula "Default" "String" "" ""))))
               
-        ((and is-sum-row (member col-index '(4 6 12 13 14 20 27)))
+        ((and is-sum-row (member col-index '(4 6 12 13 14 20 23)))
         (add-content (strcat 
           (add-cell-formula "SumCell" "Number" cell 
-            (add-sum-formula first-data-row last-data-row (itoa (1+ col-index)))))))
+            (add-sum-formula first-data-row last-data-row 
+              (if (= col-index 23) "28" (itoa (1+ col-index))))))))
         
-        ((and is-sum-row (member col-index '(17 22)))
+        ((and is-sum-row (= col-index 17))
         (add-content (strcat 
           (add-indexed-cell-with-merge (+ col-index 1) "Sum" "String" "SUMA" "2")))
         (setq col-index (+ col-index 2)))
+        
+        ((and is-sum-row (= col-index 22))
+        (add-content (strcat 
+          (add-indexed-cell-with-merge (+ col-index 1) "Sum" "String" "SUMA" "4"))))
         
         ((member col-index '(1 2))
         (set (if (= col-index 1) 'width-value 'height-value) cell)
@@ -250,14 +285,21 @@
     )
     
     (defun add-frame-entries (id width height count frame-count)
+      (setq width-offset (if (vl-string-search "EI30" (strcase id)) -2 -44))
+      (setq height-offset (if (vl-string-search "EI30" (strcase id)) -2 -44))
+      
       (strcat
         (add-indexed-cell-no-style 23 "String" id)
-        (add-cell-formula "Default" "Number" "" "=RC[-22]-44")
+        (add-cell-formula "Default" "Number" "" (strcat "=RC[-22]" (itoa width-offset)))
         (add-cell-formula "Default" "Number" "" "=RC[-20]*2")
-        (add-cell-formula "Default" "Number" "" "=RC[-23]-44")
+        (add-cell-formula "Default" "Number" "" (strcat "=RC[-23]" (itoa height-offset)))
         (add-cell-formula "Default" "Number" "" "=RC[-22]*2")
-        (add-cell-formula "Default" "Number" "" "=RC[-23]")
-        (add-cell-default "Default" "String" "")
+        (add-cell-formula "Default" "Number" "" "=RC[-23]") 
+        (add-cell-default "Default" "String" (nth 7 row))
+        (add-cell-default "Default" "String" (nth 8 row))
+        (add-cell-default "Default" "String" (nth 9 row))
+        (add-cell-default "Default" "String" (nth 10 row))
+        (add-cell-default "Default" "String" (nth 11 row))
       )
     )
 
@@ -279,7 +321,7 @@
 )
 
 (defun create-worksheet-xml (panel-type tables-data partname / worksheet-xml tables-content row-number suma-rows-count)
-  (setq column-widths '(100 75 60 75 40 50 75 120 120 120 120 120 60 50 50 12 12 75 60 60 50 75 60 50 60 50 50 150 150 150 150 150))
+  (setq column-widths '(100 75 75 90 40 30 90 62 62 62 62 62 60 60 60 12 12 100 75 75 50 12 100 75 50 75 50 50 62 62 62 62 62))
   
   (setq tables-content "")
   (setq row-number 1)
@@ -389,11 +431,9 @@
       "    <Cell ss:StyleID=\"SumCell\" ss:Formula=\"" (nth 5 sum-formulas) "\">\n"
       "     <Data ss:Type=\"Number\">0</Data>\n"
       "    </Cell>\n"
-      "    <Cell ss:Index=\"23\" ss:StyleID=\"Sum\" ss:MergeAcross=\"2\">\n"
+      "    <Cell ss:Index=\"23\" ss:StyleID=\"Sum\" ss:MergeAcross=\"4\">\n"
       "     <Data ss:Type=\"String\">TOTALNA SUMA</Data>\n"
       "    </Cell>\n"
-      string-cell
-      string-cell
       "    <Cell ss:StyleID=\"SumCell\" ss:Formula=\"" (nth 6 sum-formulas) "\">\n"
       "     <Data ss:Type=\"Number\">0</Data>\n"
       "    </Cell>\n"
