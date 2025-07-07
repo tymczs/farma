@@ -1,6 +1,9 @@
 (vl-load-com)
 (vl-load-reactors)
 
+;———————————————————————VARIABLES——————————————————————;
+(setvar 'SECURELOAD 0)
+
 ;————————————————————————DEFINES———————————————————————;
 (setq model-types '("GK" "60" "50"))
 (setq panel-types '("hydrant" "okno" "szyba" "drzwi" "panel"))
@@ -269,4 +272,59 @@
 ;—————————————————————————MATH—————————————————————————;
 (defun round-to-tens (num)
   (* (fix (+ (/ num 10.0) 0.5)) 10)
+)
+
+
+
+(defun C:SUFIT (/ ssr ssl rooms lines ang blk p1 p2 pts line-start line-end line-vec cross1)
+  (setq ssr (ssget "_X" '((0 . "LWPOLYLINE")(8 . "GBDROOM"))))
+  (setq ssl (ssget "_X" '((0 . "LWPOLYLINE")(8 . "GBDSUFIT"))))
+  (setq rooms (vl-remove-if 'null (mapcar 'vlax-ename->vla-object (vl-remove-if 'null (mapcar 'cadr (ssnamex ssr))))))
+  (setq lines (vl-remove-if 'null (mapcar 'vlax-ename->vla-object (vl-remove-if 'null (mapcar 'cadr (ssnamex ssl))))))
+  (foreach l lines
+    (setq intersects nil cnt 0)
+    (foreach rm rooms
+      (setq pts (vlax-invoke l 'IntersectWith rm acExtendNone))
+      (if (>= (length pts) 6)
+        (progn
+          (setq p1 (list (nth 0 pts) (nth 1 pts)))
+          (setq p2 (list (nth 3 pts) (nth 4 pts)))
+          (setq line-start (vlax-curve-getStartPoint l))
+          (setq line-end (vlax-curve-getEndPoint l))
+          (setq line-vec (mapcar '- line-end line-start))
+          (setq cross1 (- (* (car line-vec) (- (cadr p1) (cadr line-start))) 
+                         (* (cadr line-vec) (- (car p1) (car line-start)))))
+          (if (> cross1 0)
+            (progn
+              (setq ang (+ (angle p1 p2) (* pi 1.5)))
+              (setq blk (vla-insertblock (vla-get-modelspace (vla-get-activedocument (vlax-get-acad-object))) 
+                                          (vlax-3d-point p1) 
+                                          "GBD profil sufitowy nośny" 
+                                          1.0 1.0 1.0 ang))
+              (set-parameter-value blk "len ww" (distance p1 p2))
+              (set-parameter-value blk "ang" (/ (* ang 180.0) pi))
+            )
+          )
+        )
+      )
+    )
+  )
+  (princ)
+)(defun set-parameter-value (blk tag newval)
+  (vl-catch-all-apply
+    (function
+      (lambda ()
+        (if blk
+          (progn
+            (setq dyn-props (vlax-invoke blk 'GetDynamicBlockProperties))
+            (foreach prop dyn-props
+              (if (= (vla-get-PropertyName prop) tag)
+                (vlax-put prop 'Value newval)
+              )
+            )
+          )
+        )
+      )
+    )
+  )
 )

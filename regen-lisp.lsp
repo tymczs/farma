@@ -1,7 +1,7 @@
 (defun c:regenlisp ()
   (vl-load-com)
   (setq base-dir (base-path ""))
-  (setq ignored-folders '(".git" "archiwum" "test" "dcl" "v2"))
+  (setq ignored-folders '(".git" "archiwum" "test" "dcl" "v2" ".venv"))
   (princ "\nRozpoczęcie RegenLISP...")
   
   (load-lsp-files-in-dir base-dir)

@@ -1,6 +1,4 @@
 (defun c:sfblock (/ ss blk search-name)
-  (load (base-path "defines.lsp"))
-  
   (setq ss (ssget "_I" '((0 . "INSERT"))))
   (if ss
     (search-block-by-selected (ssname ss 0))
@@ -15,38 +13,38 @@
   (princ)
 )
 
-(defun search-block-by-pnr (pnr-value / found-blocks blk i conf pnr-attr attr-val result)
+(defun search-block-by-pnr (pnr-value / found-blocks blk i attr-val result all-attrs pnr-list pos temp)
+  (setq pnr-list '()
+        temp pnr-value)
+  
+  (while (setq pos (vl-string-search "," temp))
+    (setq pnr-list (cons (substr temp 1 pos) pnr-list)
+          temp (substr temp (+ pos 2)))
+  )
+  (setq pnr-list (cons temp pnr-list)
+        pnr-list (reverse pnr-list))
+  
   (setq found-blocks (ssget "_X" '((0 . "INSERT")))
         result nil
         i 0)
   
   (if found-blocks
     (while (< i (sslength found-blocks))
-      (setq blk (vlax-ename->vla-object (ssname found-blocks i)))
+      (setq blk (vlax-ename->vla-object (ssname found-blocks i))
+            all-attrs (vlax-invoke blk 'GetAttributes))
       
-      (foreach model-type model-types
-        (foreach panel-type panel-types
-          (setq conf (configures model-type panel-type)
-                pnr-attr (cdr (assoc "pnr-attr" conf)))
-          
-          (if pnr-attr
-            (if (listp pnr-attr)
-              (foreach att pnr-attr
-                (setq attr-val (get-attribute-value blk att))
-                (if (and attr-val (wcmatch (strcase attr-val) (strcat "*" (strcase pnr-value) "*")))
-                  (setq result (cons (vlax-vla-object->ename blk) result))
-                )
-              )
-              (progn
-                (setq attr-val (get-attribute-value blk pnr-attr))
-                (if (and attr-val (wcmatch (strcase attr-val) (strcat "*" (strcase pnr-value) "*")))
-                  (setq result (cons (vlax-vla-object->ename blk) result))
-                )
-              )
+      (foreach attr all-attrs
+        (setq attr-val (vlax-get-property attr 'TextString))
+        (if (and attr-val (> (strlen attr-val) 0))
+          (foreach pnr-item pnr-list
+            (if (and (wcmatch (strcase attr-val) (strcat "*" (strcase pnr-item) "*"))
+                     (not (member (vlax-vla-object->ename blk) result)))
+              (setq result (cons (vlax-vla-object->ename blk) result))
             )
           )
         )
       )
+      
       (setq i (1+ i))
     )
   )

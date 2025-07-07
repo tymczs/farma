@@ -91,6 +91,7 @@
                 )
                 (if (vl-string-search "4" ops)(flip-parameter obj "FLIP" prop)
                 )
+                (if (vl-string-search "5" ops)(visibility-parameter obj "Visibility1" prop "Pełne-klamka" "Szyba-klamka"))
               )
             )(vla-update obj)
           )
@@ -121,44 +122,3 @@
     )
   )
 )
-
-
-
-
-;;; TEST
-            ;; OBECNY BUG - PRZEŁĄCZA DLA WSZYSTKICH PANELI O DANYM PNR
-            ;; Obsługa atrybutów - dla opcji A i B
-              ; (if (or (vl-string-search "A" ops) (vl-string-search "B" ops))
-              ;   (progn
-              ;     ;; Znajdź i zmodyfikuj atrybuty używając tradycyjnego podejścia DXF
-              ;     (setq e (entnext ent))
-              ;     (while e
-              ;       (setq ent-data (entget e))
-              ;       (if (= (cdr (assoc 0 ent-data)) "ATTRIB")
-              ;         (if (= (strcase (cdr (assoc 2 ent-data))) "WYOBLENIE")
-              ;           (progn
-              ;             ;; Znaleziono atrybut WYOBLENIE
-              ;             (if (vl-string-search "A" ops)
-              ;               (entmod (subst (cons 1 "TRUE") (assoc 1 ent-data) ent-data))
-              ;             )
-              ;             (if (vl-string-search "B" ops)
-              ;               (entmod (subst (cons 1 "FALSE") (assoc 1 ent-data) ent-data))
-              ;             )
-              ;           )
-              ;         )
-              ;       )
-              ;       (setq e (entnext e))
-              ;     )
-              ;   )
-              ; )
-
-            ;TESTY DLA OBRACANIA SUFITOW
-                ; (if (vl-string-search "5" ops)
-                ;   (progn
-                ;     (setq state_choice (getstring "\nWybierz profil (1:nosny, 2:nosny zlicz.1str, 3:nosny zlicz.2str, 4:poprzeczka, 5:poprz.zlicz.1str, 6:poprz.zlicz.2str): "))
-                ;     (setq state_names '("1" "nosny" "2" "nosny zlicowany 1 strona" "3" "nosny zlicowany 2 strony" 
-                ;                       "4" "poprzeczka" "5" "poprzeczka zlicowana 1 strona" "6" "poprzeczka zlicowana 2 strony"))
-                ;     (setq new_state_name (cadr (member state_choice state_names)))
-                ;   )
-                ; )(if  (and (vl-string-search "5" ops) new_state_name)
-                ;       (set-parameter-value obj "profil" new_state_name))

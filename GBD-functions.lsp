@@ -1,47 +1,3 @@
-;SPRAWDZIĆ CZY NIE MA GDZIEŚ PRZYPADKOWO NAŁOŻONEJ WARSTWY GBDROOM 
-(defun c:gbdroom ()
-  (setq layer (ssget "X" '((8 . "GBDROOM"))))
-  (if layer (progn
-    (sssetfirst nil layer)
-    (command "_ISOLATEOBJECTS"))
-    (princ "nie ma GBDROOM")
-  )(princ)
-)
-
-(defun c:room-powierzchnia ()
-  (setq layer (ssget "X" '((8 . "GBD Obrys pomieszczeń"))))
-  (if layer
-    (progn
-      (setq totalArea 0.0
-            count 0
-            i 0)
-      (while (< i (sslength layer))
-        (setq ent (ssname layer i))
-        (setq obj (vlax-ename->vla-object ent))
-        (if (= (vla-get-ObjectName obj) "AcDbPolyline")
-          (progn
-            (if (/= (vla-get-Closed obj) :vlax-true)
-              (vla-put-Closed obj :vlax-true)
-            )
-            (setq area_mm2 (vla-get-Area obj))
-            (setq totalArea (+ totalArea (/ area_mm2 1000000.0)))
-            (setq count (1+ count))
-          )
-        )
-        (setq i (1+ i))
-      )
-      (princ (strcat "\nZnaleziono " (itoa count) " polilinii (zamkniętych)."))
-      (princ (strcat "\nŁączna powierzchnia: " (rtos totalArea 2 2) " m²"))
-    )
-    (princ "\nNie znaleziono obiektów na warstwie \"GBD Obrys pomieszczeń\".")
-  )
-  (princ)
-)
-
-
-
-
-
 (defun hosi (pt1 pt2 pt3 pt4)
 ; (defun c:hosi ()
   (setvar "cmdecho" 0)
@@ -184,7 +140,7 @@
   (princ)
 )
 (defun rysuj-pole (ent basePoint offsetX ms)
-  (setq state (get-parameter-value ent "variants"))
+  (setq state (get-parameter-value ent "widoczność peszli"))
   (setq name (vla-get-EffectiveName ent))
   (if (and (or (= name "GBD panele 50") (= name "GBD panele 60")) (eq state "kratka"))
     (progn
@@ -225,10 +181,12 @@
       (setq blkInsertPt (list (+ (car basePoint) offsetX) (- (cadr basePoint) 300) 0))
       (setq blkRef (vla-InsertBlock ms (vlax-3D-point blkInsertPt) name 1.0 1.0 1.0 0.0))
       (vla-put-Layer blkRef layer)
-      (set-parameter-value blkRef "*DŁUGOŚĆ PANELA*" szer)
+      (set-parameter-value blkRef "Len" szer)
       (set-attribute-value blkRef "PWYS" wys)
       (set-attribute-value blkRef "PNR" pnr)
-      (set-parameter-value blkRef "variants" state)
+      (set-attribute-value blkRef "WYSOKOŚĆ_KRATKI" (rtos wysokoscKratki))
+      (set-attribute-value blkRef "WYSOKOŚĆ_OSI" (rtos wysokoscOsi))
+      (set-parameter-value blkRef "widoczność peszli" state)
       (set-parameter-value blkRef "StretchRev" StretchRev)
       (set-parameter-value blkRef "LenRev" LenRev)
       (setq dyn-props (vlax-invoke blkRef 'GetDynamicBlockProperties))
@@ -246,15 +204,15 @@
   )
 )
 (defun c:rysujPanele ()
-  (if ss-kratka
+  (if sskratka
     (progn
       (setq basePoint (getpoint "\nWskaż punkt bazowy: "))
       (setq offsetX 0)(setq offsetX-copy 0)
       (setq i 0)
       (setq doc (vla-get-ActiveDocument (vlax-get-Acad-Object)))
       (setq ms (vla-get-ModelSpace doc))
-      (while (< i (sslength ss-kratka))
-        (setq ent (entity ss-kratka i))
+      (while (< i (length sskratka))
+        (setq ent (nth i sskratka))
         (if ent (progn
           (setq offsetX (rysuj-pole ent basePoint offsetX ms))(if (eq **is-block-correct** "T")
           (hosi p4_2 p2_2 p4 p2)(progn(setq offsetX offsetX-copy))))
@@ -262,41 +220,6 @@
     ))
   (princ)
 )
-
-(defun get-ramki ()
-  (setq ss (ssget "_X" '((0 . "INSERT"))))
-  (setq i 0 ssramki '())
-  (if ss
-    (while (< i (sslength ss))
-      (setq ent (vlax-ename->vla-object (ssname ss i)))
-      (setq name (vla-get-EffectiveName ent))
-      (setq state (get-parameter-value ent "variants"))
-      (if (= name "GBD panele RAMKA")
-          (setq ssramki (cons ent ssramki))
-      )
-      (setq i (1+ i))
-    )
-  )
-  sspanele(princ)
-)
-
-(defun get-panele ()
-  (setq ss (ssget "_X" '((0 . "INSERT"))))
-  (setq i 0 sspanele '())
-  (if ss
-    (while (< i (sslength ss))
-      (setq ent (vlax-ename->vla-object (ssname ss i)))
-      (setq name (vla-get-EffectiveName ent))
-      (setq state (get-parameter-value ent "variants"))
-      (if (or (= name "GBD panele 50") (= name "GBD panele 60"))
-          (setq sspanele (cons ent sspanele))
-      )
-      (setq i (1+ i))
-    )
-  )
-  sspanele(princ)
-)
-
 (defun get-panele-kratka ( / i ent name state)
   (setq ss (ssget "_X" '((0 . "INSERT"))))
   (setq i 0 sskratka '())
@@ -304,7 +227,7 @@
     (while (< i (sslength ss))
       (setq ent (vlax-ename->vla-object (ssname ss i)))
       (setq name (vla-get-EffectiveName ent))
-      (setq state (get-parameter-value ent "variants"))
+      (setq state (get-parameter-value ent "widoczność peszli"))
       (if (and
             (or (= name "GBD panele 50") (= name "GBD panele 60"))
             (or (wcmatch state "*kratka*") (wcmatch state "*drzwiczki rewizyjne*"))
@@ -315,6 +238,38 @@
     )
   )
   sskratka(princ)
+)
+(defun get-ramki ()
+  (setq ss (ssget "_X" '((0 . "INSERT"))))
+  (setq i 0 ssramki '())
+  (if ss
+    (while (< i (sslength ss))
+      (setq ent (vlax-ename->vla-object (ssname ss i)))
+      (setq name (vla-get-EffectiveName ent))
+      (setq state (get-parameter-value ent "widoczność peszli"))
+      (if (= name "GBD panele RAMKA")
+          (setq ssramki (cons ent ssramki))
+      )
+      (setq i (1+ i))
+    )
+  )
+  ssramki(princ)
+)
+(defun get-panele ()
+  (setq ss (ssget "_X" '((0 . "INSERT"))))
+  (setq i 0 sspanele '())
+  (if ss
+    (while (< i (sslength ss))
+      (setq ent (vlax-ename->vla-object (ssname ss i)))
+      (setq name (vla-get-EffectiveName ent))
+      (setq state (get-parameter-value ent "widoczność peszli"))
+      (if (or (= name "GBD panele 50") (= name "GBD panele 60"))
+          (setq sspanele (cons ent sspanele))
+      )
+      (setq i (1+ i))
+    )
+  )
+  sspanele(princ)
 )
 (defun set-pnr (/ ent pnr index pnr-counts space-pos after-first-slash base-pnr existing-index used-indices e-suffix temp-list second-slash-pos)
  (setq pnr-counts '())
@@ -465,7 +420,6 @@
    )
  )
 )
-
 (defun c:zz ( / entI entIpos entP posP dx dy pnr )
   (foreach entI ssramki
     (setq entIpos (vlax-get entI 'InsertionPoint))
@@ -491,23 +445,15 @@
 (get-ramki)(get-panele)(get-panele-kratka)
 
 
-; fajnie
-
-; mysle teraz o czyms innym
-
-; chce reactor
-
-; ktory zarejestruje ze ktorys z tych blokow sspanele zostanie przesuniety
-
-; wtedy bysmy jakos weryfikowali czy jakas ramka do tego panela nalezy
-
-; wtedy jesli ten panel bedzie mial przemieszczenie reactor to zarejestruje
-
-; wtedy bedziemy musieli dokonac tego samego przemieszczenia na ramce
-
-; to zadanie trzeba podzielic na
 
 
+
+
+
+
+
+
+;suma długości paneli do obliczenia potrzebnej podwaliny
 (defun c:SumLen ( / sel i ent val total)
   (setq sel (ssget "_I")) ; pobierz aktualnie zaznaczone obiekty
   (setq total 0.0)
@@ -517,7 +463,7 @@
       (setq i 0)
       (while (< i (sslength sel))
         (setq ent (vlax-ename->vla-object (ssname sel i)))
-        (setq val (get-parameter-value ent "*DŁUGOŚĆ PANELA*"))
+        (setq val (get-parameter-value ent "Len"))
         (if val
           (setq total (+ total val))
         )
@@ -526,6 +472,68 @@
       (princ (strcat "\nSuma wartości parametru \"Len\": " (rtos total 2 2)))
     )
     (princ "\nBrak zaznaczonych obiektów.")
+  )
+  (princ)
+)
+
+;zamien na pożądaną warstwe
+(defun c:ll (/ name layers layer found)
+  (setq name (getstring T "\nEnter layer name: "))
+  (setq layers (vla-get-layers (vla-get-activedocument (vlax-get-acad-object))))
+  (setq layer (vl-catch-all-apply 'vla-item (list layers name)))
+  (if (vl-catch-all-error-p layer)
+    (progn
+      (vlax-for w layers
+        (if (and (not found) (vl-string-search (strcase name) (strcase (vla-get-name w))))
+          (setq found w)
+        )
+      )
+      (if found
+        (vla-put-activelayer (vla-get-activedocument (vlax-get-acad-object)) found)
+      )
+    )
+    (vla-put-activelayer (vla-get-activedocument (vlax-get-acad-object)) layer)
+  )
+  (princ)
+)
+
+;SPRAWDZIĆ CZY NIE MA GDZIEŚ PRZYPADKOWO NAŁOŻONEJ WARSTWY GBDROOM 
+(defun c:gbdroom ()
+  (setq layer (ssget "X" '((8 . "^GBD^OBSZAR^"))))
+  (if layer (progn
+    (sssetfirst nil layer)
+    (command "_ISOLATEOBJECTS"))
+    (princ "nie ma GBDROOM")
+  )(princ)
+)
+
+;OBLICZYĆ ŁĄCZNĄ POWIERZCHNIE OPRACOWYWANYCH POKOI
+(defun c:room-powierzchnia ()
+  (setq layer (ssget "X" '((8 . "GBD Obrys pomieszczeń"))))
+  (if layer
+    (progn
+      (setq totalArea 0.0
+            count 0
+            i 0)
+      (while (< i (sslength layer))
+        (setq ent (ssname layer i))
+        (setq obj (vlax-ename->vla-object ent))
+        (if (= (vla-get-ObjectName obj) "AcDbPolyline")
+          (progn
+            (if (/= (vla-get-Closed obj) :vlax-true)
+              (vla-put-Closed obj :vlax-true)
+            )
+            (setq area_mm2 (vla-get-Area obj))
+            (setq totalArea (+ totalArea (/ area_mm2 1000000.0)))
+            (setq count (1+ count))
+          )
+        )
+        (setq i (1+ i))
+      )
+      (princ (strcat "\nZnaleziono " (itoa count) " polilinii (zamkniętych)."))
+      (princ (strcat "\nŁączna powierzchnia: " (rtos totalArea 2 2) " m²"))
+    )
+    (princ "\nNie znaleziono obiektów na warstwie \"GBD Obrys pomieszczeń\".")
   )
   (princ)
 )

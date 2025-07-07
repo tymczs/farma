@@ -98,7 +98,7 @@
    <Column ss:Width="40"/>
    <Column ss:Width="50"/>
    <Column ss:Width="75"/>
-   <Column ss:Width="120"/>
+   <Column ss:Width="360"/>
    <Column ss:Width="60"/>
    <Column ss:Width="50"/>
    <Column ss:Width="50"/>

@@ -1,5 +1,3 @@
-
-
 (defun c:regenattribute (/ ss i ent blkName block-type)
   (vl-load-com)
   (load (base-path "defines.lsp"))
@@ -27,7 +25,7 @@
           (setq attribs (vlax-invoke blk 'GetAttributes))
           (foreach att attribs
             (if (= (vla-get-TagString att) tag)
-              (vla-put-TextString att (rtos value 2 2))
+              (vla-put-TextString att (itoa value))
             )
           )
         )
@@ -41,8 +39,8 @@
     
     (if (and pwys-val dwys-val)
       (progn
-        (setq pwys (atof pwys-val))
-        (setq dwys (* (atof dwys-val) 10))
+        (setq pwys (atoi pwys-val))
+        (setq dwys (* (atoi dwys-val) 10))
         
         (cond
           ((eq block-type "drzwi")
@@ -54,7 +52,7 @@
             (setq dhwys-val (get-attribute-value ent "DHWYS"))
             (if dhwys-val
               (progn
-                (setq dhwys (atof dhwys-val))
+                (setq dhwys (atoi dhwys-val))
                 
                 (if (eq block-type "szyba")
                   (progn

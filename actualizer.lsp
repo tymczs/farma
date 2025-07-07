@@ -45,15 +45,29 @@
   (match-prefix '("PNS" "PPS" "PNO" "PPO" "PNH" "PPH" "PND"))
 )
 
+(defun sort-blocks-for-dnr (blocks)
+  (vl-sort blocks
+    '(lambda (a b)
+      (progn
+        (setq pos-a (vlax-get (car a) 'InsertionPoint))
+        (setq pos-b (vlax-get (car b) 'InsertionPoint))
+        (setq y-a (cadr pos-a))
+        (setq y-b (cadr pos-b))
+        (setq x-a (car pos-a))
+        (setq x-b (car pos-b))
+        (or (> y-a y-b)
+            (and (equal y-a y-b) (< x-a x-b)))
+      )
+    )
+  )
+)
+
 (defun c:nractualizer (/ panel panel-list model-idx model block-types sel i ent block-name
                          attr-col attr-item attr-name height pnr width blocks sorted-blocks
                          height-attrs pnr-attrs width-attrs dnr-attrs conf prefix block-prefix current-panel-type
                          extra-info last-height last-width index-prefix block-index door-type
-                         reserved-numbers ra-value num-part full-index-model)
-  (vl-load-com)
-  
-  (setq current-panel-type nil)
-  
+                         reserved-numbers ra-value num-part full-index-model pnr-index dnr-index
+                         sorted-blocks-for-dnr pnr-index-map pnr-index-num dnr-index-num)
   (foreach panel panel-types
     (foreach model-idx (range (length model-types))
       (setq model (nth model-idx model-types))
@@ -63,6 +77,7 @@
           (progn
             (setq blocks nil)
             (setq reserved-numbers nil)
+            (setq pnr-index-map nil)
             (setq block-types (get-block-types panel))
             (setq block-index (get-index-types panel))
             (setq conf (configures model panel))
@@ -83,6 +98,7 @@
             
             (setq panel-list (get-panel-types panel model))
             
+            (setq current-panel-type nil)
             (setq current-panel-type panel)
             
             (setq sel (ssget "_X" '((0 . "INSERT"))))
@@ -110,12 +126,12 @@
                             
                             (cond
                               ((member attr-name height-attrs)
-                               (setq height (atof (vla-get-TextString attr-item))))
+                               (setq height (atoi (vla-get-TextString attr-item))))
                               ((member attr-name pnr-attrs)
                                (setq pnr (vla-get-TextString attr-item))
                                (setq extra-info (extract-extra-info pnr)))
                               ((member attr-name width-attrs)
-                               (setq width (atof (vla-get-TextString attr-item))))
+                               (setq width (atoi (vla-get-TextString attr-item))))
                             )
                           )
                           
@@ -153,15 +169,15 @@
                                                                (> (nth 4 a) (nth 4 b))))
                                                     )))
                         
-                        (setq i 0)
+                        (setq sorted-blocks-for-dnr (sort-blocks-for-dnr blocks))
+                        
+                        (setq pnr-index 0)
+                        (setq dnr-index 0)
                         (setq last-height nil)
                         (setq last-width nil)
                         
                         (foreach blk sorted-blocks
                           (setq ent (car blk))
-                          (setq block-name (nth 1 blk))
-                          (setq attr-col (vlax-invoke ent 'GetAttributes))
-                          (setq extra-info (nth 5 blk))
                           (setq height (nth 2 blk))
                           (setq width (nth 4 blk))
                           
@@ -169,22 +185,40 @@
                                   (= height last-height)
                                   (= width last-width))
                               nil
-                              (setq i (1+ i)))
+                              (setq pnr-index (1+ pnr-index)))
                           
-                          (setq index-num (if (< i 10) 
-                                          (strcat "0" (itoa i))
-                                          (itoa i)))
+                          (setq pnr-index-num (if (< pnr-index 10) 
+                                              (strcat "0" (itoa pnr-index))
+                                              (itoa pnr-index)))
                           
-                          (while (member index-num reserved-numbers)
-                            (setq i (1+ i))
-                            (setq index-num (if (< i 10) 
-                                             (strcat "0" (itoa i))
-                                             (itoa i)))
+                          (while (member pnr-index-num reserved-numbers)
+                            (setq pnr-index (1+ pnr-index))
+                            (setq pnr-index-num (if (< pnr-index 10) 
+                                                 (strcat "0" (itoa pnr-index))
+                                                 (itoa pnr-index)))
                           )
                           
                           (setq last-height height)
                           (setq last-width width)
                           
+                          (setq pnr-index-map (cons (cons ent pnr-index-num) pnr-index-map))
+                        )
+                        
+                        (setq dnr-index 0)
+                        (foreach blk sorted-blocks-for-dnr
+                          (setq dnr-index (1+ dnr-index))
+                          
+                          (setq dnr-index-num (if (< dnr-index 10) 
+                                              (strcat "0" (itoa dnr-index))
+                                              (itoa dnr-index)))
+                          
+                          (setq ent (car blk))
+                          (setq block-name (nth 1 blk))
+                          (setq extra-info (nth 5 blk))
+                          
+                          (setq pnr-index-num (cdr (assoc ent pnr-index-map)))
+                          
+                          (setq attr-col (vlax-invoke ent 'GetAttributes))
                           (setq door-type nil)
                           (if (equal panel "drzwi")
                               (setq door-type (get-door-type block-name))
@@ -203,8 +237,8 @@
                                  (vla-put-TextString attr-item 
                                    (strcat block-prefix 
                                      full-index-model
-                                     index-num
-                                     (if extra-info (strcat "" extra-info) "")
+                                     pnr-index-num
+                                     (if extra-info (strcat " " extra-info) "")
                                    )
                                  )
                                ))
@@ -228,7 +262,7 @@
                                            (vla-put-TextString attr-item 
                                              (strcat index-prefix
                                                (model-code model)
-                                               index-num
+                                               dnr-index-num
                                              )
                                            )
                                        )
@@ -263,119 +297,4 @@
           i (1+ i))
   )
   (reverse lst)
-)
-
-
-
-(defun c:ustawindex (/ sel i ent block-name attr-col current-panel-type model
-                          pnr-attrs dnr-attrs index-input attr-item attr-name 
-                          block-prefix door-type conf full-index-model panel ra-value)
-  (setq sel (ssget "_I"))
-  (if sel
-      (progn
-        (setq index-input (getstring "\nWprowadź numer"))
-        (setq i 0)
-        (repeat (sslength sel)
-          (setq ent (vlax-ename->vla-object (ssname sel i)))
-          (setq block-name (get-block-name ent))
-          (setq attr-col (vlax-invoke ent 'GetAttributes))
-          
-          (cond
-            ((= (strcase index-input) "X")
-              (foreach attr-item attr-col
-                (if (= (vla-get-TagString attr-item) "RA")
-                    (vla-put-TextString attr-item "T")
-                )
-              ))
-              
-            ((= (strcase index-input) "U")
-              (foreach attr-item attr-col
-                (if (= (vla-get-TagString attr-item) "RA")
-                    (vla-put-TextString attr-item "F")
-                )
-              ))
-              
-            (t
-              (progn
-                (setq panel nil)
-                (foreach p panel-types
-                  (foreach m model-types
-                    (if (member block-name (get-panel-types p m))
-                        (setq panel p
-                              model m)
-                    )
-                  )
-                )
-                
-                (if panel
-                    (progn
-                      (setq conf (configures model panel))
-                      (setq pnr-attrs (cdr (assoc "pnr-attr" conf)))
-                      (setq dnr-attrs (cdr (assoc "dnr-attr" conf)))
-                      
-                      (if (not (listp pnr-attrs))
-                          (setq pnr-attrs (list pnr-attrs)))
-                      
-                      (if (and dnr-attrs (not (listp dnr-attrs)))
-                          (setq dnr-attrs (list dnr-attrs)))
-                      
-                      (setq door-type nil)
-                      (if (equal panel "drzwi")
-                          (setq door-type (get-door-type block-name))
-                      )
-                      
-                      (foreach attr-item attr-col
-                        (setq attr-name (vla-get-TagString attr-item))
-                        
-                        (cond
-                          ((member attr-name pnr-attrs)
-                           (setq block-prefix (get-block-prefix attr-name block-types))
-                           
-                           (setq full-index-model (model-code model))
-                           
-                           (vla-put-TextString attr-item 
-                             (strcat block-prefix 
-                               full-index-model
-                               index-input
-                             ))
-                          )
-                          
-                          ((and dnr-attrs (member attr-name dnr-attrs))
-                           (progn
-                             (cond
-                               ((equal panel "drzwi")
-                                (setq index-prefix door-type))
-                               ((equal panel "hydrant")
-                                (if (wcmatch block-name "*P")
-                                    (setq index-prefix "IHP")
-                                    (setq index-prefix "IHL")))
-                               (t
-                                (setq index-prefix (car (get-index-types panel))))
-                             )
-                             
-                             (if index-prefix
-                                 (vla-put-TextString attr-item 
-                                   (strcat index-prefix
-                                     (model-code model)
-                                     index-input
-                                   )
-                                 )
-                             )
-                           ))
-                          
-                          ((equal attr-name "RA")
-                           (vla-put-TextString attr-item "F"))
-                        )
-                      )
-                    )
-                )
-              )
-            )
-          )
-          (setq i (1+ i))
-        )
-      )
-      (princ "\nNie wybrano bloków")
-  )
-  (princ)
 )

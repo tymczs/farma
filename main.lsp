@@ -53,7 +53,7 @@
       (while (< i (sslength initial-selection))
         (setq ent (ssname initial-selection i))
         (setq ent-data (entget ent))
-        (if (= (cdr (assoc 8 ent-data)) "**GBD**OBSZAR**")
+        (if (= (cdr (assoc 8 ent-data)) "^GBD^OBSZAR^")
           (progn
             (ssadd ent selected-borders)
             (setq has-selected-gbdroom T)
@@ -66,11 +66,11 @@
   
   (command "_.UNDO" "_BEGIN")
   (setq ss (ssget "X" (list (cons 0 "INSERT"))))
-  (setq mtexts (ssget "X" (list (cons 0 "MTEXT") (cons 8 "**GBD**ZAKRES**"))))
+  (setq mtexts (ssget "X" (list (cons 0 "MTEXT") (cons 8 "^GBD^ZAKRES^"))))
   
   (if (and has-selected-gbdroom (> (sslength selected-borders) 0))
     (setq borders-layer selected-borders)
-    (setq borders-layer (ssget "_X" (list (cons 8 "**GBD**OBSZAR**"))))
+    (setq borders-layer (ssget "_X" (list (cons 8 "^GBD^OBSZAR^"))))
   )
   
   (if (not borders-layer)
@@ -123,7 +123,7 @@
       (setq total-unnamed (length unnamed-areas))
       (foreach unnamed-area unnamed-areas
         (setq area-blocks (cadr unnamed-area))
-        (setq default-name (strcat "_część_" (itoa index) "_z_" (itoa total-unnamed)))
+        (setq default-name (strcat "_fragment_" (itoa index) "_z_" (itoa total-unnamed)))
         (ptable area-blocks default-name)
         (setq index (1+ index))
       )

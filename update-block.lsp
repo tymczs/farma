@@ -1,27 +1,33 @@
 
 ;ZAPISANIE BLOKÓW
-(defun c:updateblock (/ blockPath blocklist blkname cmdecho filedia)
-  (if (ssget "_I") (progn (print "odznacz wszystko")(princ))(progn
-      (setq blockPath (base-path-blocks))
-      (setq cmdecho (getvar "cmdecho"))
-      (setq filedia (getvar "filedia"))
-      (setvar "cmdecho" 0)
-      (setvar "filedia" 0)
-      (setq blocklist (vl-directory-files blockPath "*.dwg" 0))
-      (foreach filename blocklist
-        (setq blkname (substr filename 1 (- (strlen filename) 4)))
-        (if (tblsearch "BLOCK" blkname)
-          (command "_.-wblock" 
-                  (strcat blockPath "\\" filename) 
-                  "_y"
-                  "=" 
-                  blkname
-          )
-        )
-      )
-      (setvar "cmdecho" cmdecho)
-      (setvar "filedia" filedia))
-  )
+(defun c:updateblock (/ blockPath blocklist blkname cmdecho filedia response)
+ (if (ssget "_I") (progn (print "odznacz wszystko")(princ))(progn
+     (initget "Tak Nie")
+     (setq response (getkword "\nCzy napewno chcesz nadpisać bloki na serwerze? [Tak/Nie]: "))
+     (if (= response "Tak")
+       (progn
+         (setq blockPath (base-path-blocks))
+         (setq cmdecho (getvar "cmdecho"))
+         (setq filedia (getvar "filedia"))
+         (setvar "cmdecho" 0)
+         (setvar "filedia" 0)
+         (setq blocklist (vl-directory-files blockPath "*.dwg" 0))
+         (foreach filename blocklist
+           (setq blkname (substr filename 1 (- (strlen filename) 4)))
+           (if (tblsearch "BLOCK" blkname)
+             (command "_.-wblock" 
+                     (strcat blockPath "\\" filename) 
+                     "_y"
+                     "=" 
+                     blkname
+             )
+           )
+         )
+         (setvar "cmdecho" cmdecho)
+         (setvar "filedia" filedia)
+       )
+     ))
+ )
 )
 
 (defun c:changeblock (/ *acad* *doc* ss i ent obj blkDef count processNestedBlocks)

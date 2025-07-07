@@ -7,7 +7,7 @@
 
   (if (and (eq (type val) 'STR) elementType)
       (progn
-        (setq warunekP (> (- (+ (/ len 2.0) (- lenrev 1230)) stretchrev) 280))(print warunekP)(print warunekL)
+        (setq warunekP (> (- (+ (/ len 2.0) (- lenrev 1230)) stretchrev) 280))
         (setq warunekL (< (+ (+ (/ len 2.0) (- lenrev 1230)) stretchrev) (- len 280)))
         
         (cond 
@@ -15,22 +15,22 @@
           (cond 
             ((and (>= len 700) (<= len 1230)) (strcat elementType " 2 peszle")) 
             ((and (>= len 200) (<= len 690)) (strcat elementType " 1 peszel L")) 
-            ((and (>= len 50) (<= len 190)) (strcat elementType " brak peszli"))))
+            ((and (>= len 50) (<= len 190)) (or elementType (strcat elementType " brak peszli")))))
           
           ((or warunekP warunekL)
           (cond 
             ((not warunekP) 
               (if (and (>= len 200) (<= len 1230)) 
                 (strcat elementType " 1 peszel L") 
-                (if (and (>= len 50) (<= len 190)) (strcat elementType " brak peszli"))))
+                (if (and (>= len 50) (<= len 190)) (or elementType (strcat elementType " brak peszli")))))
             ((not warunekL) 
               (if (and (>= len 200) (<= len 1230)) 
                 (strcat elementType " 1 peszel P") 
-                (if (and (>= len 50) (<= len 190)) (strcat elementType " brak peszli"))))))
+                (if (and (>= len 50) (<= len 190)) (or elementType (strcat elementType " brak peszli")))))))
           
           (t 
           (if (and (>= len 50) (<= len 190)) 
-            (strcat elementType " brak peszli")))))
+            (or elementType (strcat elementType " brak peszli"))))))
   (cond 
     ((and (>= len 700) (<= len 1230) (not (wcmatch pnr "*EI30*"))) "2 peszle") 
     ((and (>= len 700) (<= len 1230) (wcmatch pnr "*EI30*")) "2 peszle ei") 
@@ -48,10 +48,10 @@
     (setq dynProps (vlax-invoke ent 'GetDynamicBlockProperties)) 
     (setq lenrev (get-parameter-value ent "LenRev") 
           stretchrev (get-parameter-value ent "StretchRev") 
-          len (get-parameter-value ent "*DŁUGOŚĆ PANELA*")) 
+          len (get-parameter-value ent "Len")) 
     (if dynProps 
       (foreach prop dynProps 
-        (if (= (vlax-get prop 'PropertyName) "variants") 
+        (if (= (vlax-get prop 'PropertyName) "widoczność peszli") 
           (progn 
             (setq currentState (vlax-get prop 'Value)) 
             (if (not (member currentState '("t" "p" "n" "t kontynuacja" "pn"))) 
