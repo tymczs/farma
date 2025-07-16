@@ -102,6 +102,16 @@
   )
   value
 )
+(defun get-attribute-value-multi (blk tags)
+  (setq attributes (vlax-invoke blk 'GetAttributes))
+  (setq value nil)
+  (foreach attr attributes
+    (if (and (null value) (member (strcase (vla-get-TagString attr)) (mapcar 'strcase tags)))
+      (setq value (vla-get-TextString attr))
+    )
+  )
+  value
+)
 (defun get-parameter-value (blk tag)
   (vl-catch-all-apply
     (function
@@ -310,21 +320,14 @@
     )
   )
   (princ)
-)(defun set-parameter-value (blk tag newval)
-  (vl-catch-all-apply
-    (function
-      (lambda ()
-        (if blk
-          (progn
-            (setq dyn-props (vlax-invoke blk 'GetDynamicBlockProperties))
-            (foreach prop dyn-props
-              (if (= (vla-get-PropertyName prop) tag)
-                (vlax-put prop 'Value newval)
-              )
-            )
-          )
-        )
-      )
+)
+
+(defun ceil (x)
+  (if (= x (fix x))
+    (fix x)
+    (if (> x 0)
+      (+ 1 (fix x))
+      (fix x)
     )
   )
 )

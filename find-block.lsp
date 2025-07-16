@@ -30,16 +30,21 @@
   
   (if found-blocks
     (while (< i (sslength found-blocks))
-      (setq blk (vlax-ename->vla-object (ssname found-blocks i))
-            all-attrs (vlax-invoke blk 'GetAttributes))
+      (setq blk (vlax-ename->vla-object (ssname found-blocks i)))
       
-      (foreach attr all-attrs
-        (setq attr-val (vlax-get-property attr 'TextString))
-        (if (and attr-val (> (strlen attr-val) 0))
-          (foreach pnr-item pnr-list
-            (if (and (wcmatch (strcase attr-val) (strcat "*" (strcase pnr-item) "*"))
-                     (not (member (vlax-vla-object->ename blk) result)))
-              (setq result (cons (vlax-vla-object->ename blk) result))
+      (if (= (vlax-get-property blk 'Visible) :vlax-true)
+        (progn
+          (setq all-attrs (vlax-invoke blk 'GetAttributes))
+          
+          (foreach attr all-attrs
+            (setq attr-val (vlax-get-property attr 'TextString))
+            (if (and attr-val (> (strlen attr-val) 0))
+              (foreach pnr-item pnr-list
+                (if (and (wcmatch (strcase attr-val) (strcat "*" (strcase pnr-item) "*"))
+                         (not (member (vlax-vla-object->ename blk) result)))
+                  (setq result (cons (vlax-vla-object->ename blk) result))
+                )
+              )
             )
           )
         )
@@ -110,27 +115,32 @@
           
           (if found-blocks
             (while (< i (sslength found-blocks))
-              (setq blk2 (vlax-ename->vla-object (ssname found-blocks i))
-                    match-count 0
-                    total-check-count 0)
+              (setq blk2 (vlax-ename->vla-object (ssname found-blocks i)))
               
-              (foreach av attr-values
-                (setq attr-name (car av)
-                      attr-val (cadr av)
-                      check-val (get-attribute-value blk2 attr-name))
-                
-                (if (and check-val attr-val)
-                  (progn
-                    (setq total-check-count (1+ total-check-count))
-                    (if (equal check-val attr-val)
-                      (setq match-count (1+ match-count))
+              (if (= (vlax-get-property blk2 'Visible) :vlax-true)
+                (progn
+                  (setq match-count 0
+                        total-check-count 0)
+                  
+                  (foreach av attr-values
+                    (setq attr-name (car av)
+                          attr-val (cadr av)
+                          check-val (get-attribute-value blk2 attr-name))
+                    
+                    (if (and check-val attr-val)
+                      (progn
+                        (setq total-check-count (1+ total-check-count))
+                        (if (equal check-val attr-val)
+                          (setq match-count (1+ match-count))
+                        )
+                      )
                     )
                   )
+                  
+                  (if (and (> total-check-count 0) (= match-count total-check-count))
+                    (setq result (cons (vlax-vla-object->ename blk2) result))
+                  )
                 )
-              )
-              
-              (if (and (> total-check-count 0) (= match-count total-check-count))
-                (setq result (cons (vlax-vla-object->ename blk2) result))
               )
               
               (setq i (1+ i))

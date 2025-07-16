@@ -386,7 +386,7 @@
   (defun create-sum-formula (column-num)
     (strcat "=SUM(" 
       (apply 'strcat 
-        (mapcar '(lambda (row) (strcat "R" (itoa (+ row 3)) "C" (itoa column-num) ",")) suma-rows-count)
+        (mapcar '(lambda (row) (strcat "R" (itoa (+ row 4)) "C" (itoa column-num) ",")) suma-rows-count)
       ) "0)")
   )
   
