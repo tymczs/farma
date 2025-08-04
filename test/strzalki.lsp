@@ -1,5 +1,5 @@
 (defun strzalki-mechanizm (reactor args)
-  (setq blockNames '("GBD panele 50" "GBD panele 60"))
+  (setq blockNames '("GBD panel 50" "GBD panel 60"))
   (setq doc (vla-get-ActiveDocument (vlax-get-Acad-Object)))
   (setq ms (vla-get-ModelSpace doc))
   

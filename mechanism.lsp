@@ -96,25 +96,38 @@
   )
 )
 
-(defun establish-table (panel-config ss model-type panel-type / i ent blkName tableData headers dimension-groups n-dimension-groups pnr-attr)
+(defun establish-table (panel-config ss model-type panel-type / i ent blkName tableData headers dimension-groups n-dimension-groups block-names-cache)
   (load (base-path "defines.lsp"))
   
   (setq second-blk nil)
   (setq dimension-groups '())
   (setq n-dimension-groups '())
+  (setq block-names-cache '()) ; Cache dla nazw bloków
+  (setq target-blocks (cdr (assoc "block-name" panel-config))) ; Cache target blocks
+  
   (setq i 0)
   (while (< i (sslength ss))
-    (setq ent (vlax-ename->vla-object (ssname ss i)))
-    (setq blkName (get-block-name ent))
-    (if (wcmatch blkName "U*")
-      (setq blkName (car (cdr (assoc "block-name" panel-config)))))
+    (setq ent-name (ssname ss i))
+    (setq ent (vlax-ename->vla-object ent-name))
     
-    (if (member blkName (cdr (assoc "block-name" panel-config)))
+    ;; Cache block name żeby nie wywoływać get-block-name wielokrotnie
+    (setq cached-name (assoc ent-name block-names-cache))
+    (if cached-name
+      (setq blkName (cdr cached-name))
+      (progn
+        (setq blkName (get-block-name ent))
+        (setq block-names-cache (cons (cons ent-name blkName) block-names-cache))))
+    
+    (if (wcmatch blkName "U*")
+      (setq blkName (car target-blocks)))
+    
+    (if (member blkName target-blocks)
       (progn
         (setq peszla-visibility (get-parameter-value ent "widoczność peszli"))
-        (if 
-          (or (null peszla-visibility)(not (member (strcase peszla-visibility) '("T" "P" "PN"))))
+        (if (or (null peszla-visibility)
+                (not (member (strcase peszla-visibility) '("T" "P" "PN"))))
           (progn
+            ;; Pobieramy wszystkie potrzebne właściwości za jednym razem
             (setq panel-props (extract-dynamic-properties ent panel-config panel-type second-blk))
             (setq status-state (car panel-props))
             (setq width-value (cadr panel-props))
@@ -122,29 +135,23 @@
             (setq index-value (cadddr panel-props))
             (setq second-blk (nth 4 panel-props))
             (setq dimension-key (list height-value width-value index-value))
-            (defun assoc-dim-group (groups)
-              (setq dimension-group (assoc dimension-key groups))
-              (if dimension-group
-                (subst 
-                  (cons dimension-key (1+ (cdr dimension-group))) 
-                  dimension-group 
-                  groups)
-                (cons (cons dimension-key 1) groups)
-              )
-            )
+            
+            ;; Inline funkcja assoc-dim-group zamiast defun
             (if (eq (strcase status-state) "N")
-              (setq n-dimension-groups (assoc-dim-group n-dimension-groups))
-              (if 
-                (not (member (strcase status-state) '("T" "P" "NP")))
-                (setq dimension-groups (assoc-dim-group dimension-groups))
-              )
-            )
-          )
-        )
-      )
-    )
-    (if (not second-blk) (setq i (1+ i)))
-  )
+              (progn
+                (setq dimension-group (assoc dimension-key n-dimension-groups))
+                (if dimension-group
+                  (setq n-dimension-groups (subst (cons dimension-key (1+ (cdr dimension-group))) dimension-group n-dimension-groups))
+                  (setq n-dimension-groups (cons (cons dimension-key 1) n-dimension-groups))))
+              (if (not (member (strcase status-state) '("T" "P" "NP")))
+                (progn
+                  (setq dimension-group (assoc dimension-key dimension-groups))
+                  (if dimension-group
+                    (setq dimension-groups (subst (cons dimension-key (1+ (cdr dimension-group))) dimension-group dimension-groups))
+                    (setq dimension-groups (cons (cons dimension-key 1) dimension-groups))))))))))
+    
+    (if (not second-blk) (setq i (1+ i))))
+  
   (setq dimension-groups (sort-dimension-groups dimension-groups))
   (setq n-dimension-groups (sort-dimension-groups n-dimension-groups))
   (setq tableData '())

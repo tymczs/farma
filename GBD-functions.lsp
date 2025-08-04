@@ -142,7 +142,7 @@
   (defun rysuj-pole (ent basePoint offsetX ms)
     (setq state (get-parameter-value ent "widoczność peszli"))
     (setq name (vla-get-EffectiveName ent))
-    (if (and (or (= name "GBD panele 50") (= name "GBD panele 60")) (eq state "kratka"))
+    (if (and (or (= name "GBD panel 50") (= name "GBD panel 60")))
       (progn
         (setq **is-block-correct** "T")
         (setq szer (atof (get-attribute-value ent "PSZER")))
@@ -154,7 +154,7 @@
         (setq p2 (list (+ (car p1) szer) (cadr p1)))
         (setq p3 (list (car p2) (+ (cadr p2) wys)))
         (setq p4 (list (car p1) (+ (cadr p1) wys)))
-        (setq layer (if (= name "GBD panele 50") "GBD panel" "GBD panel ppoz"))
+        (setq layer (if (= name "GBD panel 50") "GBD panel" "GBD panel ppoz"))
         (entmake (list (cons 0 "LWPOLYLINE") (cons 100 "AcDbEntity") (cons 8 layer) (cons 100 "AcDbPolyline")
                       (cons 90 4) (cons 70 1) (cons 10 p1) (cons 10 p2) (cons 10 p3) (cons 10 p4)))
         (setq StretchRev (get-parameter-value ent "StretchRev"))
@@ -203,21 +203,91 @@
       )(setq **is-block-correct** "F")
     )
   )
-  
-  (if sskratka
+
+  ;; Funkcja sortowania paneli
+  (defun sortuj-panele (lista-paneli)
+    (setq posortowane '())
+    (setq panele-60 '())
+    (setq panele-50 '())
+    
+    ;; Rozdziel panele na typy 60 i 50
+    (foreach panel lista-paneli
+      (setq ent (car panel))
+      (setq name (vla-get-EffectiveName ent))
+      (if (= name "GBD panel 60")
+        (setq panele-60 (cons panel panele-60))
+        (if (= name "GBD panel 50")
+          (setq panele-50 (cons panel panele-50))
+        )
+      )
+    )
+    
+    ;; Sortuj panele 60 (od najwyższego do najniższego, potem od najszerszego do najwęższego)
+    (setq panele-60 (vl-sort panele-60 
+      (function (lambda (a b)
+        (setq ent-a (car a))
+        (setq ent-b (car b))
+        (setq wys-a (atof (get-attribute-value ent-a "PWYS")))
+        (setq wys-b (atof (get-attribute-value ent-b "PWYS")))
+        (setq szer-a (atof (get-attribute-value ent-a "PSZER")))
+        (setq szer-b (atof (get-attribute-value ent-b "PSZER")))
+        
+        (cond
+          ((> wys-a wys-b) T)  ; wyższy panel ma pierwszeństwo
+          ((< wys-a wys-b) nil)
+          ((> szer-a szer-b) T) ; przy tej samej wysokości, szerszy ma pierwszeństwo
+          (T nil)
+        )
+      ))
+    ))
+    
+    ;; Sortuj panele 50 (od najwyższego do najniższego, potem od najszerszego do najwęższego)
+    (setq panele-50 (vl-sort panele-50 
+      (function (lambda (a b)
+        (setq ent-a (car a))
+        (setq ent-b (car b))
+        (setq wys-a (atof (get-attribute-value ent-a "PWYS")))
+        (setq wys-b (atof (get-attribute-value ent-b "PWYS")))
+        (setq szer-a (atof (get-attribute-value ent-a "PSZER")))
+        (setq szer-b (atof (get-attribute-value ent-b "PSZER")))
+        
+        (cond
+          ((> wys-a wys-b) T)  ; wyższy panel ma pierwszeństwo
+          ((< wys-a wys-b) nil)
+          ((> szer-a szer-b) T) ; przy tej samej wysokości, szerszy ma pierwszeństwo
+          (T nil)
+        )
+      ))
+    ))
+    
+    ;; Połącz listy: najpierw panele 60, potem panele 50
+    (append panele-60 panele-50)
+  )
+
+  (if sspaneleotwor
     (progn
       (setq basePoint (getpoint "\nWskaż punkt bazowy: "))
       (setq offsetX 0)(setq offsetX-copy 0)
       (setq i 0)
       (setq doc (vla-get-ActiveDocument (vlax-get-Acad-Object)))
       (setq ms (vla-get-ModelSpace doc))
-      (while (< i (length sskratka))
-        (setq ent (nth i sskratka))
+      
+      ;; Sortuj panele przed rysowaniem
+      (setq posortowane-panele (sortuj-panele sspaneleotwor))
+      
+      (while (< i (length posortowane-panele))
+        (setq ent (car (nth i posortowane-panele))) 
         (if ent (progn
-          (setq offsetX (rysuj-pole ent basePoint offsetX ms))(if (eq **is-block-correct** "T")
-          (hosi p4_2 p2_2 p4 p2)(progn(setq offsetX offsetX-copy))))
-        )(setq i (1+ i)))
-    ))
+          (setq offsetX (rysuj-pole ent basePoint offsetX ms))
+          (if (eq **is-block-correct** "T")
+            (hosi p4_2 p2_2 p4 p2)
+            (progn(setq offsetX offsetX-copy))
+          )
+        ))
+        (setq i (1+ i))
+      )
+    )
+  )
   (princ)
 )
 (defun panel-rozszerzenie (text)
@@ -232,7 +302,7 @@
 (defun get-panele-otwor (/ ss i result panele ent name center center-list aa-bb)
   (setq ss (ssget "_X" '((0 . "INSERT"))))
   (setq i 0 sspaneleotwor '())
-  (setq panele (list "GBD panele 50" "GBD panele 60"))
+  (setq panele (list "GBD panel 50" "GBD panel 60"))
   (setq states (list "kratka" "drzwiczki rewizyjne"))
   (if ss 
     (progn
@@ -296,7 +366,7 @@
 (defun get-panele (/ ss i result panele ent name center center-list aa-bb)
   (setq ss (ssget "_X" '((0 . "INSERT"))))
   (setq i 0 sspanele '())
-  (setq panele (list "GBD panele 50" "GBD panele 60"))
+  (setq panele (list "GBD panel 50" "GBD panel 60"))
   (if ss 
     (progn
       (while (< i (sslength ss))
@@ -359,7 +429,7 @@
       (setq ent (vlax-ename->vla-object (ssname ss i)))
       (setq name (vla-get-EffectiveName ent))
       (setq state (get-parameter-value ent "widoczność peszli"))
-      (if (= name "GBD panele RAMKA")
+      (if (= name "GBD panel RAMKA")
           (setq ssramki (cons ent ssramki))
       )
       (setq i (1+ i))
@@ -369,38 +439,29 @@
 )
 (defun set-pnr (/ ent pnr letter index letter-counts base-pnr used-indices panel-item)
  (setq letter-counts '())
- 
- ; Iterujemy przez wszystkie panele
  (foreach panel-item sspanelens
    (setq ent (car panel-item))
    (setq letter (cadr panel-item))
    (setq pnr (get-attribute-value ent "PNR"))
-   
-   ; Sprawdzamy czy już mamy licznik dla tej litery
    (if (assoc letter letter-counts)
      (progn
-       ; Pobieramy używane indeksy dla tej litery
        (setq used-indices (cdr (assoc letter letter-counts)))
-       ; Szukamy następnego wolnego indeksu
        (setq index 1)
        (while (member index used-indices)
          (setq index (1+ index))
        )
-       ; Aktualizujemy licznik
        (setq letter-counts (subst (cons letter (append used-indices (list index))) 
                                   (assoc letter letter-counts) letter-counts))
      )
      (progn
-       ; Pierwsza litera tego typu - zaczynamy od 1
        (setq index 1)
        (setq letter-counts (cons (cons letter (list index)) letter-counts))
      )
    )
-   
-   ; Ustawiamy nowy PNR: bazowy + "/" + litera + numer
    (set-attribute-value ent "PNR" (strcat pnr "/" letter (itoa index)))
  )
 )
+
 (defun c:zz ( / entI entIpos entP posP dx dy pnr )
   (foreach entI ssramki
     (setq entIpos (vlax-get entI 'InsertionPoint))
@@ -429,6 +490,90 @@
 
 
 
+
+
+(defun gbd-get-rules (/ obj xdata)
+  ; Szukamy obiektu z XData "GBD_RULES"
+  (setq obj (tblobjname "LAYER" "0"))  ; używamy warstwy 0 jako nosiciela
+  (if obj
+    (progn
+      (setq xdata (assoc -3 (entget obj '("GBD_RULES"))))
+      (if (and xdata (assoc "GBD_RULES" (cdr xdata)))
+        (read (cdr (assoc 1000 (cdr (assoc "GBD_RULES" (cdr xdata))))))
+        '()
+      )
+    )
+    '()
+  )
+)
+
+(defun gbd-set-rules (rules / obj)
+  ; Zapisujemy do XData warstwy 0
+  (setq obj (tblobjname "LAYER" "0"))
+  (if obj
+    (progn
+      ; Zarejestruj aplikację jeśli nie istnieje
+      (if (not (tblsearch "APPID" "GBD_RULES"))
+        (regapp "GBD_RULES")
+      )
+      ; Dodaj XData
+      (entmod (append (entget obj) 
+                     (list (list -3 (list "GBD_RULES" (cons 1000 (vl-prin1-to-string rules)))))))
+    )
+  )
+  rules
+)
+
+(defun c:gbd-edit (/ rules key val)
+  (setq rules (gbd-get-rules))
+  (initget "czy-podwalina jaka-wysokosc")
+  (setq key (getkword "\nKtórą regułę edytować? [czy-podwalina/jaka-wysokosc]: "))
+  (cond
+    ((= key "czy-podwalina")
+     (initget "PODWALINA CEOWNIK")
+     (setq val (getkword "\nWybierz: [PODWALINA/CEOWNIK]: "))
+    )
+    ((= key "jaka-wysokosc")
+     (setq val (getreal "\nPodaj wysokość: "))
+    )
+  )
+  
+  (if (and key val)
+    (progn
+      ; Sprawdź czy klucz już istnieje i zamień lub dodaj
+      (if (assoc key rules)
+        (setq rules (subst (cons key val) (assoc key rules) rules))
+        (setq rules (cons (cons key val) rules))
+      )
+      
+      (gbd-set-rules rules)
+      (princ (strcat "\nZmieniono " key " na " (vl-prin1-to-string val)))
+    )
+    (princ "\nAnulowano operację")
+  )
+  (princ)
+)
+
+; Funkcja pomocnicza do odczytywania konkretnej reguły
+(defun gbd-get-rule (rule-key / rules)
+  (setq rules (gbd-get-rules))
+  (cdr (assoc rule-key rules))
+)
+
+; Funkcja do wyświetlania wszystkich reguł
+(defun c:gbd-show (/ rules)
+  (setq rules (gbd-get-rules))
+  (if rules
+    (progn
+      (princ "\nAktualne reguły GBD:")
+      (foreach rule rules
+        (princ (strcat "\n  " (car rule) ": " (vl-prin1-to-string (cdr rule))))
+      )
+    )
+    (princ "\nBrak zapisanych reguł GBD")
+  )
+  (princ)
+)
 
 
 
@@ -519,3 +664,371 @@
   )
   (princ)
 )
+
+(defun c:sortceiling (/ doc space ent all-items global-counter main-number-map item width height area insert-pt new-block block-obj type-counts)
+  
+  (defun is-rectangle (ent / obj vertices p1 p2 p3 p4 d1 d2 d3 d4)
+    (setq obj (vlax-ename->vla-object ent)
+          vertices (vlax-safearray->list (vlax-variant-value (vla-get-coordinates obj))))
+    (if (= (/ (length vertices) 2) 4)
+      (progn
+        (setq p1 (list (nth 0 vertices) (nth 1 vertices))
+              p2 (list (nth 2 vertices) (nth 3 vertices))
+              p3 (list (nth 4 vertices) (nth 5 vertices))
+              p4 (list (nth 6 vertices) (nth 7 vertices))
+              d1 (distance p1 p2)
+              d2 (distance p2 p3)
+              d3 (distance p3 p4)
+              d4 (distance p4 p1))
+        (and (equal d1 d3 0.001) (equal d2 d4 0.001))
+      )
+    )
+  )
+
+  (defun get-rect-dims (ent / obj vertices p1 p2 p3 dim1 dim2)
+    (setq obj (vlax-ename->vla-object ent)
+          vertices (vlax-safearray->list (vlax-variant-value (vla-get-coordinates obj)))
+          p1 (list (nth 0 vertices) (nth 1 vertices))
+          p2 (list (nth 2 vertices) (nth 3 vertices))
+          p3 (list (nth 4 vertices) (nth 5 vertices))
+          dim1 (distance p1 p2)
+          dim2 (distance p2 p3))
+    
+    (if (> (abs (- (car p2) (car p1))) (abs (- (cadr p2) (cadr p1))))
+      (list dim1 dim2)
+      (list dim2 dim1)
+    )
+  )
+
+  (defun get-shape-dims (ent / obj minpt maxpt width height)
+    (setq obj (vlax-ename->vla-object ent))
+    (vla-getboundingbox obj 'minpt 'maxpt)
+    (setq minpt (vlax-safearray->list minpt)
+          maxpt (vlax-safearray->list maxpt)
+          width (- (car maxpt) (car minpt))
+          height (- (cadr maxpt) (cadr minpt)))
+    (list width height)
+  )
+  
+  (defun compare-items (item1 item2 / area1 area2 max1 max2)
+    (setq area1 (nth 3 item1)
+          area2 (nth 3 item2)
+          max1 (max (nth 1 item1) (nth 2 item1))
+          max2 (max (nth 1 item2) (nth 2 item2)))
+    (cond
+      ((> area1 area2) T)
+      ((< area1 area2) nil)
+      ((= area1 area2) (> max1 max2))
+      (T nil)
+    )
+  )
+
+  ;; Poprawiona funkcja same-dimensions z większą tolerancją
+  (defun same-dimensions (item1 item2 / w1 h1 w2 h2)
+    (setq w1 (nth 1 item1) h1 (nth 2 item1) 
+          w2 (nth 1 item2) h2 (nth 2 item2))
+    ;; Sprawdź czy wymiary są identyczne (z tolerancją 1.0) lub obrócone
+    (or (and (equal w1 w2 1.0) (equal h1 h2 1.0))
+        (and (equal w1 h2 1.0) (equal h1 w2 1.0)))
+  )
+
+  ;; Nowa funkcja do tworzenia unikalnego klucza wymiarów
+  (defun get-dimension-key (item / w h)
+    (setq w (nth 1 item)
+          h (nth 2 item))
+    ;; Zawsze umieść mniejszą wartość jako pierwszą dla spójności
+    (if (< w h)
+      (strcat (rtos w 2 1) "x" (rtos h 2 1))
+      (strcat (rtos h 2 1) "x" (rtos w 2 1))
+    )
+  )
+
+  (defun set-attribute-value (blk tag newval / attributes)
+    (setq attributes (vlax-invoke blk 'GetAttributes))
+    (foreach attr attributes
+      (if (= (strcase (vla-get-TagString attr)) (strcase tag))
+        (vlax-put attr 'TextString newval)
+      )
+    )
+  )
+
+  (defun get-insert-point (ent / obj minpt maxpt)
+    (setq obj (vlax-ename->vla-object ent))
+    (vla-getboundingbox obj 'minpt 'maxpt)
+    (setq minpt (vlax-safearray->list minpt)
+          maxpt (vlax-safearray->list maxpt))
+    (list (/ (+ (car minpt) (car maxpt)) 2.0)
+          (/ (+ (cadr minpt) (cadr maxpt)) 2.0)
+          (caddr minpt))
+  )
+
+  (defun get-material-type (layer-name)
+    (cond
+      ((vl-string-search "blacha" (strcase layer-name)) "blacha")
+      ((vl-string-search "sufit" (strcase layer-name)) "sufit")
+      (T "nieznany")
+    )
+  )
+
+  ;; Funkcja do zbierania elementów z warstwy
+  (defun collect-layer-items (layer-name layer-type is-domiar is-inspekcyjny / obj ent dims width height area shape-dims items)
+    (setq items '())
+    (vlax-for obj space
+      (if (and (= (vla-get-objectname obj) "AcDbPolyline")
+               (= (strcase (vla-get-layer obj)) (strcase layer-name)))
+        (progn
+          (setq ent (vlax-vla-object->ename obj))
+          (if (is-rectangle ent)
+            (progn
+              (setq dims (get-rect-dims ent)
+                    width (car dims)
+                    height (cadr dims)
+                    area (* width height))
+              (setq items (cons (list ent width height area layer-type is-domiar is-inspekcyjny T) items))
+            )
+            (progn
+              (setq area (vla-get-area obj)
+                    shape-dims (get-shape-dims ent)
+                    width (car shape-dims)
+                    height (cadr shape-dims))
+              (setq items (cons (list ent width height area layer-type is-domiar is-inspekcyjny nil) items))
+            )
+          )
+        )
+      )
+    )
+    items
+  )
+
+  ;; Poprawiona funkcja do tworzenia mapy numerów głównych
+  (defun create-main-number-map (sorted-items / counter dimension-map current-main-num map dim-key found-existing)
+    (setq counter 1
+          dimension-map '()
+          map '())
+    
+    (foreach item sorted-items
+      (setq dim-key (get-dimension-key item)
+            found-existing nil)
+      
+      ;; Sprawdź czy już mamy numer dla tych wymiarów
+      (foreach dim-entry dimension-map
+        (if (and (not found-existing) (equal dim-key (car dim-entry)))
+          (progn
+            (setq current-main-num (cdr dim-entry))
+            (setq found-existing T)
+          )
+        )
+      )
+      
+      ;; Jeśli nie znaleziono, sprawdź czy istnieje element o podobnych wymiarach
+      (if (not found-existing)
+        (foreach existing-item sorted-items
+          (if (and (not found-existing) 
+                   (not (equal item existing-item))
+                   (same-dimensions item existing-item))
+            (progn
+              ;; Znajdź numer dla podobnego elementu
+              (setq existing-dim-key (get-dimension-key existing-item))
+              (foreach dim-entry dimension-map
+                (if (and (not found-existing) (equal existing-dim-key (car dim-entry)))
+                  (progn
+                    (setq current-main-num (cdr dim-entry))
+                    (setq found-existing T)
+                    ;; Dodaj nowy klucz wymiarów do mapy z tym samym numerem
+                    (setq dimension-map (cons (cons dim-key current-main-num) dimension-map))
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+      
+      ;; Jeśli nadal nie znaleziono, przypisz nowy numer
+      (if (not found-existing)
+        (progn
+          (setq current-main-num (if (< counter 10) 
+                                   (strcat "0" (itoa counter))
+                                   (itoa counter)))
+          (setq dimension-map (cons (cons dim-key current-main-num) dimension-map))
+          (setq counter (1+ counter))
+        )
+      )
+      
+      (setq map (cons (cons item current-main-num) map))
+    )
+    (reverse map)
+  )
+
+  ;; Funkcja do znajdowania numeru głównego dla elementu
+  (defun find-main-number (item main-number-map / dim-key result)
+    (setq dim-key (get-dimension-key item)
+          result nil)
+    
+    ;; Najpierw szukaj po dokładnym kluczu wymiarów
+    (foreach map-entry main-number-map
+      (if (and (not result) (equal dim-key (get-dimension-key (car map-entry))))
+        (setq result (cdr map-entry))
+      )
+    )
+    
+    ;; Jeśli nie znaleziono, szukaj po podobnych wymiarach
+    (if (not result)
+      (foreach map-entry main-number-map
+        (if (and (not result) (same-dimensions item (car map-entry)))
+          (setq result (cdr map-entry))
+        )
+      )
+    )
+    
+    ;; Zwróć wynik lub fallback
+    (if result result "99")
+  )
+
+  ;; Funkcja do przetwarzania warstwy z użyciem mapy numerów
+  (defun process-layer-with-map (layer-name layer-type is-domiar is-inspekcyjny / items item ent width height area is-rect main-num final-id insert-pt block-obj material-type count-key counter)
+    (setq items (collect-layer-items layer-name layer-type is-domiar is-inspekcyjny))
+    
+    (foreach item items
+      (setq ent (nth 0 item)
+            width (nth 1 item)
+            height (nth 2 item)
+            area (nth 3 item)
+            is-rect (nth 7 item)
+            material-type (get-material-type layer-name))
+      
+      ;; Znajdź główny numer dla tego elementu
+      (setq main-num (find-main-number item main-number-map))
+      
+      ;; Tworzenie ID w zależności od typu panelu
+      (cond
+        ;; Panele domiar
+        (is-domiar
+          (progn
+            (setq count-key (strcat main-num "-" layer-type "-D"))
+            (if (assoc count-key type-counts)
+              (progn
+                (setq counter (1+ (cdr (assoc count-key type-counts))))
+                (setq type-counts (subst (cons count-key counter)
+                                         (assoc count-key type-counts)
+                                         type-counts))
+                (setq final-id (strcat layer-type main-num "/d" (itoa counter)))
+              )
+              (progn
+                (setq type-counts (cons (cons count-key 1) type-counts))
+                (setq final-id (strcat layer-type main-num "/d"))
+              )
+            )
+          )
+        )
+        
+        ;; Panele inspekcyjne
+        (is-inspekcyjny
+          (progn
+            (setq count-key (strcat main-num "-" layer-type "-I"))
+            (if (assoc count-key type-counts)
+              (progn
+                (setq counter (1+ (cdr (assoc count-key type-counts))))
+                (setq type-counts (subst (cons count-key counter)
+                                         (assoc count-key type-counts)
+                                         type-counts))
+                (setq final-id (strcat layer-type main-num "/i" (itoa counter)))
+              )
+              (progn
+                (setq type-counts (cons (cons count-key 1) type-counts))
+                (setq final-id (strcat layer-type main-num "/i"))
+              )
+            )
+          )
+        )
+        
+        ;; Zwykłe panele - bez licznika, wszystkie mają ten sam ID
+        (T
+          (setq final-id (strcat layer-type main-num))
+        )
+      )
+      
+      ;; Tworzenie bloku
+      (setq insert-pt (get-insert-point ent))
+      (vla-insertblock space (vlax-3d-point insert-pt) "GBD ramka" 1.0 1.0 1.0 0.0)
+      (setq block-obj (vlax-ename->vla-object (entlast)))
+      (set-attribute-value block-obj "ID" final-id)
+      
+      (if is-domiar
+        (progn
+          (set-attribute-value block-obj "STAN" (if is-rect "RASTER NA DOMIAR" "DO DOMIARU"))
+          (set-attribute-value block-obj "SZEROKOŚĆ" (rtos width 2 0))
+          (set-attribute-value block-obj "WYSOKOŚĆ" (rtos height 2 0))
+          (if (= material-type "blacha")
+            (progn
+              (set-attribute-value block-obj "BSZER" (rtos width 2 0))
+              (set-attribute-value block-obj "BWYS" (rtos height 2 0))
+              (set-attribute-value block-obj "BNR" (strcat "B/" final-id))
+            )
+            (progn
+              (set-attribute-value block-obj "PSSZER" (rtos width 2 0))
+              (set-attribute-value block-obj "PSWYS" (rtos height 2 0))
+              (set-attribute-value block-obj "PSNR" (strcat "PS/" final-id))
+            )
+          )
+        )
+        (progn
+          (if is-inspekcyjny
+            (set-attribute-value block-obj "STAN" "RASTER INSPEKCYJNY")
+          )
+          (set-attribute-value block-obj "SZEROKOŚĆ" (rtos width 2 0))
+          (set-attribute-value block-obj "WYSOKOŚĆ" (rtos height 2 0))
+          (if (= material-type "blacha")
+            (progn
+              (set-attribute-value block-obj "BSZER" (rtos width 2 0))
+              (set-attribute-value block-obj "BWYS" (rtos height 2 0))
+              (set-attribute-value block-obj "BNR" final-id)
+            )
+            (progn
+              (set-attribute-value block-obj "PSSZER" (rtos width 2 0))
+              (set-attribute-value block-obj "PSWYS" (rtos height 2 0))
+              (set-attribute-value block-obj "PSNR" final-id)
+            )
+          )
+        )
+      )
+    )
+  )
+  
+  (vl-load-com)
+  (setq doc (vla-get-activedocument (vlax-get-acad-object))
+        space (vla-get-modelspace doc)
+        all-items '()
+        type-counts '())
+  
+  ;; Zbieranie wszystkich elementów z wszystkich warstw
+  (setq all-items (append all-items (collect-layer-items "GBD panel sufit" "PS" nil nil)))
+  (setq all-items (append all-items (collect-layer-items "GBD blacha" "B" nil nil)))
+  (setq all-items (append all-items (collect-layer-items "GBD panel sufit domiar" "PS" T nil)))
+  (setq all-items (append all-items (collect-layer-items "GBD blacha domiar" "B" T nil)))
+  (setq all-items (append all-items (collect-layer-items "GBD blacha inspekcyjna" "B" nil T)))
+  
+  ;; Sortowanie wszystkich elementów według rozmiaru
+  (setq all-items (vl-sort all-items 'compare-items))
+  
+  ;; Tworzenie mapy numerów głównych
+  (setq main-number-map (create-main-number-map all-items))
+  
+  ;; Przetwarzanie każdej warstwy z użyciem wspólnej mapy numerów
+  (process-layer-with-map "GBD panel sufit" "PS" nil nil)
+  (process-layer-with-map "GBD blacha" "B" nil nil)
+  (process-layer-with-map "GBD panel sufit domiar" "PS" T nil)
+  (process-layer-with-map "GBD blacha domiar" "B" T nil)
+  (process-layer-with-map "GBD blacha inspekcyjna" "B" nil T)
+  
+  (princ)
+)
+
+
+
+
+
+
+
+
+

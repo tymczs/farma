@@ -39,14 +39,11 @@
 )
 
 (defun c:gbdtable ()
-  (load (base-path "defines.lsp"))
-  (load (base-path "mechanism.lsp"))  
-  (load (base-path "xml-mechanism.lsp"))
-  
   (setq initial-selection (ssget "_I"))
   (setq has-selected-gbdroom nil)
   (setq selected-borders (ssadd))
   
+  ;; ZOPTYMALIZOWANE - jedna pętla zamiast dwóch
   (if initial-selection
     (progn
       (setq i 0)
@@ -56,13 +53,8 @@
         (if (= (cdr (assoc 8 ent-data)) "^GBD^OBSZAR^")
           (progn
             (ssadd ent selected-borders)
-            (setq has-selected-gbdroom T)
-          )
-        )
-        (setq i (1+ i))
-      )
-    )
-  )
+            (setq has-selected-gbdroom T)))
+        (setq i (1+ i)))))
   
   (command "_.UNDO" "_BEGIN")
   (setq ss (ssget "X" (list (cons 0 "INSERT"))))
@@ -161,44 +153,49 @@
 (defun combine-selection-sets (ss1 ss2)
   (setq combined-ss (ssadd))
   
-  (if ss1
-    (progn
-      (setq i 0)
-      (while (< i (sslength ss1))
-        (ssadd (ssname ss1 i) combined-ss)
-        (setq i (1+ i))
-      )
-    )
-  )
+  ;; Jedna pętla dla obu selection sets
+  (foreach ss (list ss1 ss2)
+    (if ss
+      (progn
+        (setq i 0)
+        (while (< i (sslength ss))
+          (ssadd (ssname ss i) combined-ss)
+          (setq i (1+ i))))))
   
-  (if ss2
-    (progn
-      (setq i 0)
-      (while (< i (sslength ss2))
-        (ssadd (ssname ss2 i) combined-ss)
-        (setq i (1+ i))
-      )
-    )
-  )
-  
-  combined-ss
-)
+  combined-ss)
 
-(defun ptable (ss partname / all-data) 
+(defun ptable (ss partname / all-data config-cache) 
   (setq all-data '())
+  (setq config-cache '()) ; Cache dla konfiguracji
 
   (foreach model-type model-types 
     (setq model-tables '())
+    
+    ;; Wybieramy odpowiednie panel-types w zależności od model-type
+    (if (equal model-type "sufit")
+      (setq current-panel-types sufit-panel-types)
+      (setq current-panel-types panel-types))
 
-    (foreach panel-type panel-types 
-      (if (< 0 (sslength ss)) (progn 
-          (setq panel-config (configures model-type panel-type))
-          (if panel-config (progn 
-              (setq table-data 
-                (establish-table panel-config ss model-type panel-type)
-              )
-              (setq has-real-data nil)
-              (if table-data (progn 
+    (foreach panel-type current-panel-types 
+      (if (< 0 (sslength ss))
+        (progn
+          ;; Cache konfiguracji żeby nie wywoływać configures wielokrotnie
+          (setq cache-key (cons model-type panel-type))
+          (setq cached-config (assoc cache-key config-cache))
+          
+          (if cached-config
+            (setq panel-config (cdr cached-config))
+            (progn
+              (setq panel-config (configures model-type panel-type))
+              (setq config-cache (cons (cons cache-key panel-config) config-cache))))
+          
+          (if panel-config
+            (progn
+              (setq table-data (establish-table panel-config ss model-type panel-type))
+              ;; Sprawdzamy czy establish-table zwróciło dane (nie nil)
+              (if table-data
+                (progn
+                  (setq has-real-data nil)
                   (foreach row (cdr table-data) 
                     (if 
                       (and (not (equal (car row) "SUMA")) 
@@ -230,11 +227,7 @@
                   )
                 )
               )
-            )
-          )
-        )
-      )
-    )
+            )))))
 
     (if (> (length model-tables) 0) 
       (setq all-data (cons (cons model-type model-tables) all-data))

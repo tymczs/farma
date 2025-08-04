@@ -42,7 +42,7 @@
       (t (match-prefix (cdr lst)))
     )
   )
-  (match-prefix '("PNS" "PPS" "PNO" "PPO" "PNH" "PPH" "PND"))
+  (match-prefix '("PNS" "PPS" "PNO" "PPO" "PNH" "PPH" "PND" "B"))
 )
 
 (defun sort-blocks-for-dnr (blocks)
@@ -87,7 +87,6 @@
             (setq width-attrs (cdr (assoc "width-attr" conf)))
             (setq dnr-attrs (cdr (assoc "dnr-attr" conf)))
             (setq prefix (cdr (assoc "index-prefix" conf)))
-            
             (if (not (listp height-attrs))
                 (setq height-attrs (list height-attrs)
                       pnr-attrs (list pnr-attrs)
@@ -110,9 +109,8 @@
                   (repeat (sslength sel)
                     (setq ent (vlax-ename->vla-object (ssname sel i)))
                     (setq block-name (get-block-name ent))
-                    
-                    (if (or (member block-name panel-list)
-                            (and (equal panel "hydrant") (wcmatch block-name "*hydrant*")))
+                    (print block-name) (print panel-list)
+                    (if (member block-name panel-list)
                         (progn
                           (setq attr-col (vlax-invoke ent 'GetAttributes))
                           
@@ -250,10 +248,8 @@
                                        (cond
                                          ((equal panel "drzwi")
                                           (setq index-prefix door-type))
-                                         ((equal panel "hydrant")
-                                          (if (wcmatch block-name "*P")
-                                              (setq index-prefix "IHP")
-                                              (setq index-prefix "IHL")))
+                                        ;  ((or (equal panel "sufit")(equal panel "blacha"))
+                                        ;   ()
                                          (t
                                           (setq index-prefix (car block-index)))
                                        )
@@ -273,11 +269,7 @@
                             )
                           )
                         )
-                        
-                        (princ (strcat "\nUporządkowano " (itoa (length sorted-blocks)) 
-                                      " bloków typu " panel " model " model))
                       )
-                      (princ (strcat "\nNie znaleziono " panel " " model))
                   )
                 )(print "pusty projekt")
             )

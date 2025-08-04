@@ -29,7 +29,7 @@
         (while (> (getvar 'CMDACTIVE) 0)
           (command "")
         )
-        (command "_.ERASE" "L" "")
+        (command "_.ERASE" "_L" "")
         (setq loadedCount (1+ loadedCount))
         (princ (strcat "\nZaktualizowano blok: " blockName))
       )

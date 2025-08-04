@@ -5,17 +5,33 @@
 (setvar 'SECURELOAD 0)
 
 ;————————————————————————DEFINES———————————————————————;
-(setq model-types '("GK" "60" "50"))
-(setq panel-types '("hydrant" "okno" "szyba" "drzwi" "panel"))
-(setq panel-base "GBD panele ")
+(setq model-types '("sufit" "GK" "60" "50"))
+(setq panel-types '("okno" "szyba" "drzwi" "panel"))
+(setq sufit-panel-types '("blacha" "panel"))
+(setq panel-base "GBD panel ")
 (setq door-base "Drzwi alu GBD-")
 (setq skrzydła '("1-skrzydłowe" "2-skrzydłowe" "P" "L" "S"))
-(setq block-types '("P" "PND" "PNS" "PPS" "PNO" "PPO" "PNH" "PPH"))
+(setq block-types '("P" "PND" "PNS" "PPS" "PNO" "PPO" "PNH" "PPH" "B" "PS"))
 (setq headers '("oznaczenie" "szerokość\n[mm]" "wysokość\n[mm]" "powierzchnia\n[m²]" "ilość\n[szt.]" 
 "łączna powierzchnia\n[m²]" "uwagi" "obwód [m]" "piony\n[m]" "poziomy\n1x [m]"))
 
+(defun is-sufit-model (model-type) (eq model-type "sufit"))
+
+(defun get-panel-types-for-model (model-type)
+  (if (is-sufit-model model-type)
+    sufit-panel-types
+    panel-types
+  )
+)
+
 (defun get-panel-types (panel-type model-type)
   (cond
+    ;; Dla modelu "sufit" - specjalne nazwy bloków
+    ((and (is-sufit-model model-type) (eq panel-type "panel")) 
+     (list "GBD ramka"))
+    ((and (is-sufit-model model-type) (eq panel-type "blacha")) 
+     (list "GBD ramka"))
+    ;; Dla pozostałych modeli - bez "blachy" i "sufitu"
     ((eq panel-type "panel") (list (strcat panel-base model-type)))
     ((eq panel-type "okno") (list (strcat panel-base "okno " model-type)))
     ((eq panel-type "szyba") (list (strcat panel-base "szyba " model-type)))
@@ -27,31 +43,108 @@
        (strcat door-base model-type " " (nth 1 skrzydła) " " (nth 2 skrzydła))
        (strcat door-base model-type " " (nth 1 skrzydła) " " (nth 3 skrzydła))
        (strcat door-base model-type " " (nth 1 skrzydła) " " (nth 4 skrzydła))
-       
      )
     )
-    ((eq panel-type "hydrant") (list (strcat panel-base "hydrant " model-type)))
-    (t nil)
+    (t nil) ; Usuń przypadki dla "blacha" i "sufit" w głównych modelach
   )
 )
+
 (defun get-block-types (panel-type)
   (cond
-    ((eq panel-type "panel") (list "P"))
+    ((eq panel-type "panel") (list "P" "PS"))
     ((eq panel-type "okno") (list "PNO" "PPO"))
     ((eq panel-type "szyba") (list "PNS" "PPS"))
     ((eq panel-type "drzwi") (list "PND"))
-    ((eq panel-type "hydrant") (list "PNH" "PPH"))
+    ((eq panel-type "blacha") (list "B"))
     (t nil)
   )
 )
+
 (defun get-index-types (panel-type)
   (cond 
     ((eq panel-type "okno") (list "O"))
     ((eq panel-type "szyba") (list "S"))
     ((eq panel-type "drzwi") (list "IDP" "IDL" "IDS"))
-    ((eq panel-type "hydrant") (list "IHP" "IHL"))
+    (t nil)
   )
 )
+
+(defun determine-sufit-panel-type (ent)
+  "Określa typ panela sufitowego na podstawie pierwszego znaku atrybutu NR"
+  ;; Najpierw sprawdź PSNR, potem BNR
+  (setq nr-value (get-attribute-value ent "PSNR"))
+  (if (not nr-value)
+    (setq nr-value (get-attribute-value ent "BNR"))
+  )
+  
+  ;; Debug - wyświetl wartość atrybutu
+  (if nr-value
+    (princ (strcat "\nZnaleziono atrybut NR: " nr-value))
+    (princ "\nBrak atrybutu PSNR/BNR")
+  )
+  
+  (if (and nr-value (> (strlen nr-value) 0))
+    (progn
+      (setq first-char (strcase (substr nr-value 1 1))) ; Użyj strcase dla pewności
+      (princ (strcat " - pierwszy znak: " first-char))
+      (cond
+        ((= first-char "B") 
+         (princ " -> blacha")
+         "blacha")
+        ((= first-char "P") 
+         (princ " -> panel")
+         "panel")
+        (t 
+         (princ " -> nieznany typ")
+         nil)
+      )
+    )
+    nil
+  )
+)
+
+(defun get-visibility-state (ent)
+  "Zwraca aktualny visibility state bloku dynamicznego"
+  (if (vlax-property-available-p ent 'EffectiveName)
+    (progn
+      (setq vis-state nil)
+      (if (vlax-property-available-p ent 'IsDynamicBlock)
+        (if (= (vlax-get-property ent 'IsDynamicBlock) :vlax-true)
+          (progn
+            ;; Pobierz dynamic properties
+            (setq dyn-props (vlax-invoke ent 'GetDynamicBlockProperties))
+            ;; Znajdź property "rodzaj" lub "Visibility"
+            (foreach prop (vlax-safearray->list dyn-props)
+              (if (or (= (vlax-get-property prop 'PropertyName) "rodzaj")
+                      (= (vlax-get-property prop 'PropertyName) "Visibility"))
+                (setq vis-state (vlax-get-property prop 'Value))
+              )
+            )
+          )
+        )
+      )
+      vis-state
+    )
+    nil
+  )
+)
+
+(defun block-matches-panel-type (ent panel-type block-name model-type)
+  "Sprawdza czy blok pasuje do określonego typu panela uwzględniając visibility state i model sufitowy"
+  (cond
+    ((is-sufit-model model-type)
+     (and 
+       (= block-name "GBD ramka")
+       (setq determined-type (determine-sufit-panel-type ent))
+       (eq determined-type panel-type)
+     )
+    )
+    (t 
+     (member block-name (get-panel-types panel-type model-type))
+    )
+  )
+)
+
 (defun configures (model-type panel-type / blk-types blk-index conf)
   
   (defun attr-make (blk attr) 
@@ -72,8 +165,34 @@
       (cons "headers" headers)
       (cons "width-attr" (attr-make blk-types "SZER"))
       (cons "dnr-attr" (attr-make blk-index "NR"))
+      ;; Dodaj informację o wymaganym visibility state
+      (cons "visibility-state" 
+        (cond
+          ((eq panel-type "blacha") "blacha")
+          ((eq panel-type "sufit") "sufit")
+          (t nil)
+        )
+      )
   ))
   conf
+)
+
+(defun filter-blocks-by-panel-type (ss panel-type model-type / filtered-list i ent block-name)
+  "Filtruje selection set bloków według typu panela uwzględniając model"
+  (setq filtered-list '())
+  (setq i 0)
+  
+  (while (< i (sslength ss))
+    (setq ent (entity ss i))
+    (setq block-name (vlax-get-property ent 'Name))
+    
+    (if (block-matches-panel-type ent panel-type block-name model-type)
+      (setq filtered-list (cons ent filtered-list))
+    )
+    (setq i (1+ i))
+  )
+  
+  (reverse filtered-list)
 )
 
 (defun entity (ss i)(vlax-ename->vla-object (ssname ss i)))
@@ -92,21 +211,21 @@
   
   (reverse result)
 )
-(defun get-attribute-value (blk tag)
-  (setq attributes (vlax-invoke blk 'GetAttributes))
-  (setq value nil)
-  (foreach attr attributes
-    (if (= (strcase (vla-get-TagString attr)) (strcase tag))
-      (setq value (vla-get-TextString attr))
-    )
-  )
-  value
-)
 (defun get-attribute-value-multi (blk tags)
   (setq attributes (vlax-invoke blk 'GetAttributes))
   (setq value nil)
   (foreach attr attributes
     (if (and (null value) (member (strcase (vla-get-TagString attr)) (mapcar 'strcase tags)))
+      (setq value (vla-get-TextString attr))
+    )
+  )
+  value
+)
+(defun get-attribute-value (blk tag)
+  (setq attributes (vlax-invoke blk 'GetAttributes))
+  (setq value nil)
+  (foreach attr attributes
+    (if (= (strcase (vla-get-TagString attr)) (strcase tag))
       (setq value (vla-get-TextString attr))
     )
   )
@@ -161,14 +280,17 @@
 
 
 ;————————————————————————SYSTEM————————————————————————;
-(defun base-path (rel-path / username result)
+(defun base-path (rel-path / username path1 path2 base)
   (setq username (getenv "USERNAME"))
-  (setq result (strcat "C:\\Users\\" username "\\Resilio Sync\\GBD company\\Office\\AutoLisp\\GBDTech11\\"))
+  (setq path1 (strcat "C:\\Users\\" username "\\Resilio Sync\\GBD company\\Office\\AutoLisp\\GBDTech11\\"))
+  (setq path2 "C:\\ResilioSync\\Office\\Autolisp\\GBDTech11\\")
+  (setq base (if (vl-file-directory-p path1) path1 path2))
   (if rel-path
-    (strcat result rel-path)
-    result
+    (strcat base rel-path)
+    base
   )
 )
+
 (defun base-path-blocks()
   (setq username (getenv "USERNAME"))
   (setq result (strcat "C:\\Users\\" username "\\Resilio Sync\\GBD company\\Office\\AutoLisp\\bloki"))

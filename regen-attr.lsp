@@ -1,6 +1,5 @@
 (defun c:regenattribute (/ ss i ent blkName block-type)
   (vl-load-com)
-  (load (base-path "defines.lsp"))
   (defun get-attribute-value (blk tag)
     (vl-catch-all-apply
       (function
@@ -48,7 +47,7 @@
             (set-attribute-value ent "PNDWYS" pndwys)
           )
           
-          ((or (eq block-type "szyba") (eq block-type "okno") (eq block-type "hydrant"))
+          ((or (eq block-type "szyba") (eq block-type "okno"))
             (setq dhwys-val (get-attribute-value ent "DHWYS"))
             (if dhwys-val
               (progn
@@ -93,7 +92,6 @@
       ((or (wcmatch blkName "*Drzwi*") (wcmatch blkName "*drzwi*") (wcmatch blkName "*PND*")) "drzwi")
       ((or (wcmatch blkName "*szyba*") (wcmatch blkName "*PNS*") (wcmatch blkName "*PPS*")) "szyba")
       ((or (wcmatch blkName "*okno*") (wcmatch blkName "*PNO*") (wcmatch blkName "*PPO*")) "okno")
-      ((or (wcmatch blkName "*hydrant*") (wcmatch blkName "*PNH*") (wcmatch blkName "*PPH*")) "hydrant")
       (T nil)
     )
   )
@@ -105,7 +103,6 @@
       (setq count-doors 0)
       (setq count-glass 0)
       (setq count-windows 0)
-      (setq count-hydrant 0)
       
       (repeat (sslength ss)
         (setq i (1- (sslength ss)))
@@ -133,11 +130,6 @@
               (setq count-windows (1+ count-windows))
             )
           )
-          ((eq block-type "hydrant")
-            (if (process-attributes ent block-type)
-              (setq count-hydrant (1+ count-hydrant))
-            )
-          )
         )
         
         (ssdel (ssname ss i) ss)
@@ -146,8 +138,7 @@
       (princ (strcat "\nProcessed: " 
                      (itoa count-doors) " door(s), " 
                      (itoa count-glass) " glass panel(s), " 
-                     (itoa count-windows) " window(s), "
-                     (itoa count-hydrant) " hydrant(s), "))
+                     (itoa count-windows) " window(s), "))
     )
   )
   

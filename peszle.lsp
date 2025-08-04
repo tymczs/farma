@@ -84,7 +84,7 @@
                    (eq (cdr (assoc 0 entdata)) "INSERT")
                    (wcmatch (cdr (assoc 2 entdata)) "*GBD panel*"))
             (progn
-              (setq newdata (subst (cons 8 "GBD panele") (assoc 8 entdata) entdata))
+              (setq newdata (subst (cons 8 "GBD panel") (assoc 8 entdata) entdata))
               (entmod newdata)
             )
           )

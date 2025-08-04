@@ -108,10 +108,10 @@
       (cond
         ((and (= new-val "panel GBD-50") (= new-second "5"))
           (set-attribute-value obj "PNR" new-pnr)
-          (vla-put-Layer obj "GBD panele"))
+          (vla-put-Layer obj "GBD panel"))
         ((and (= new-val "panel GBD-60") (= new-second "6"))
           (set-attribute-value obj "PNR" new-pnr)
-          (vla-put-Layer obj "GBD panele ppoż")))
+          (vla-put-Layer obj "GBD panel ppoż")))
     )
   )
 )

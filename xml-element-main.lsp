@@ -31,13 +31,13 @@
         (setq ent (vlax-ename->vla-object (ssname ss i)))
         (setq blkName (get-block-name ent))
         (setq state (get-parameter-value ent "widoczność peszli"))
-        (if (and (or (= blkName "GBD panele 50")(= blkName "GBD panele szyba 50")(= blkName "Drzwi alu GBD-50 1-skrzydłowe L")(= blkName "Drzwi alu GBD-50 1-skrzydłowe P")(= blkName "Drzwi alu GBD-50 2-skrzydłowe L")(= blkName "Drzwi alu GBD-50 2-skrzydłowe P")
-                (= blkName "GBD panele 60") (= blkName "GBD panele szyba 60")(= blkName "Drzwi alu GBD-60 1-skrzydłowe L")(= blkName "Drzwi alu GBD-60 1-skrzydłowe P")(= blkName "Drzwi alu GBD-60 2-skrzydłowe L")(= blkName "Drzwi alu GBD-60 2-skrzydłowe P")  
-                (= blkName "GBD panele GK")(= blkName "GBD panele okno 50"))
+        (if (and (or (= blkName "GBD panel 50")(= blkName "GBD panel szyba 50")(= blkName "Drzwi alu GBD-50 1-skrzydłowe L")(= blkName "Drzwi alu GBD-50 1-skrzydłowe P")(= blkName "Drzwi alu GBD-50 2-skrzydłowe L")(= blkName "Drzwi alu GBD-50 2-skrzydłowe P")
+                (= blkName "GBD panel 60") (= blkName "GBD panel szyba 60")(= blkName "Drzwi alu GBD-60 1-skrzydłowe L")(= blkName "Drzwi alu GBD-60 1-skrzydłowe P")(= blkName "Drzwi alu GBD-60 2-skrzydłowe L")(= blkName "Drzwi alu GBD-60 2-skrzydłowe P")  
+                (= blkName "GBD panel GK")(= blkName "GBD panel okno 50"))
                  (not(or(= state "t")(= state "p")(= state "n")(= state "pn")(= state "t kontynuacja"))))
           (progn
             (setq width-value (get-attribute-value-multi ent '("PSZER" "PNDSZER" "PNSSZER" "PNOSZER")))
-            (if (= blkName "GBD panele okno 50") (setq width-value (rtos (* 2 (atof width-value)))))
+            (if (= blkName "GBD panel okno 50") (setq width-value (rtos (* 2 (atof width-value)))))
             (if width-value (progn
                 (setq width-num (atof width-value))
                 (setq sum-width (+ sum-width width-num))

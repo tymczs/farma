@@ -32,7 +32,7 @@
       (while (< i (sslength ss))
         (setq current-ent (ssname ss i)
               blk-ent (vlax-ename->vla-object current-ent))
-        (if (member (get-block-name blk-ent) '("GBD panele 50" "GBD panele 60"))
+        (if (member (get-block-name blk-ent) '("GBD panel 50" "GBD panel 60"))
           (progn
             (setq current-pnr (get-attribute-value blk-ent "PNR")
                   current-base (get-base-pnr current-pnr))
@@ -64,7 +64,7 @@
     (list pnr "")))
 
 (defun is-panel-block (blk-name)
-  (member blk-name '("GBD panele 50" "GBD panele 60")))
+  (member blk-name '("GBD panel 50" "GBD panel 60")))
 
 (defun get-panel-data (blk-ent / blk-pos aa-x aa-y bb-x bb-y)
   (setq blk-pos (vlax-get blk-ent 'InsertionPoint)
@@ -122,7 +122,7 @@
                               border (mapcar '(lambda (p) (mapcar '+ blk-pos p))
                                            (list (list aa-x aa-y) (list bb-x aa-y) 
                                                 (list bb-x bb-y) (list aa-x bb-y)))
-                              panel-width (if (= blk-name "GBD panele 50") 50 60)
+                              panel-width (if (= blk-name "GBD panel 50") 50 60)
                               next-p-num (if (vl-string-search "/" current-pnr) nil 
                                            (get-highest-p-number (get-base-pnr PNR))))
                         
