@@ -443,17 +443,15 @@
 )
 
 (defun create-multi-worksheet-xml (all-data partname / template xml-content worksheet-content)
+  (setq valid-tables-data '())
   (setq template (load-xml-template))
   (setq worksheet-content "")
   
   (foreach worksheet-data all-data
-    (setq panel-type (car worksheet-data))
     (setq tables-data (cdr worksheet-data))
     
-    (setq valid-tables-data '())
-    
     (foreach table-data tables-data
-      (if (and table-data (> (length (cdr table-data)) 1))
+      (if (and table-data (> (length (cdr table-data)) 1)) ; MOZE 0 A NIE 1?
         (progn
           (setq has-panels nil)
           (foreach row (cddr table-data)
@@ -475,7 +473,7 @@
     
     (if (> (length valid-tables-data) 0)
       (progn
-        (setq worksheet-xml (create-worksheet-xml panel-type (reverse valid-tables-data) partname))
+        (setq worksheet-xml (create-worksheet-xml (car worksheet-data) (reverse valid-tables-data) partname))
         (setq worksheet-content (strcat worksheet-content worksheet-xml))
       )
     )

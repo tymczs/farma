@@ -208,10 +208,10 @@
                         1.0
                         0.0
                       ))
-        (set-dynprop blockRef2 "FLIPPION" 1)
-        (set-dynprop blockRef3 "ANG" (* pi 2))
-        (set-dynprop blockRef4 "FLIPPOZ" 1)
-        (set-dynprop blockRef4 "ANG" (* pi 2))
+        (set-dynprop blockRef2 "LUSTRO_PION" 1)
+        (set-dynprop blockRef3 "ROTACJA" (* pi 2))
+        (set-dynprop blockRef4 "LUSTRO_POZIOM" 1)
+        (set-dynprop blockRef4 "ROTACJA" (* pi 2))
         
         (set-dynprop blockRef3 "stan_chwyt" "Klamka P")
         (set-dynprop blockRef4 "stan_chwyt" "Klamka P")

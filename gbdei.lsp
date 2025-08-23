@@ -42,11 +42,39 @@
           (substr pnr 1 space-pos))(progn (print "ss")))))
 )
 
-
-(defun c:gbdei (/ ops ss i ent attr-ent attr-data pnr new-pnr count attribs)
+(defun c:gbdei (/ ops ss i ent attr-ent attr-data pnr new-pnr count attribs ss-all)
   (setq ops (strcase (getstring "\nPodaj klase przeciwpożarową (0, 15, 30, 60)")))
   (setq count 0)
   (setq ss (ssget "_I"))
+  
+  ;; Jeśli żadne bloki nie są zaznaczone, znajdź wszystkie "GBD panele 60"
+  (if (not ss)
+    (progn
+      (princ "\nŻadne bloki nie zaznaczone. Szukam bloków 'GBD panele 60'...")
+      (setq ss-all (ssget "_X" '((0 . "INSERT"))))
+      (if ss-all
+        (progn
+          (setq ss (ssadd))
+          (setq i 0)
+          (repeat (sslength ss-all)
+            (setq ent (ssname ss-all i))
+            (if (and (= (cdr (assoc 0 (entget ent))) "INSERT")
+                     (= (cdr (assoc 2 (entget ent))) "GBD panel 60"))
+              (ssadd ent ss)
+            )
+            (setq i (1+ i))
+          )
+          (if (> (sslength ss) 0)
+            (princ (strcat "\nZnaleziono " (itoa (sslength ss)) " bloków 'GBD panel 60'"))
+            (progn
+              (princ "\nNie znaleziono bloków 'GBD panel 60'")
+              (setq ss nil)
+            )
+          )
+        )
+      )
+    )
+  )
   
   (if ss
     (progn
@@ -90,10 +118,12 @@
               )
             )
           )
-        )(setq i (1+ i))
+        )
+        (setq i (1+ i))
       )
+      (princ (strcat "\nZmodyfikowano " (itoa count) " atrybutów"))
     )
-  )(princ)
+    (princ "\nBrak bloków do przetworzenia")
+  )
+  (princ)
 )
-  
-  

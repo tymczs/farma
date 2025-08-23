@@ -1,9 +1,49 @@
 (defun hosi (pt1 pt2 pt3 pt4)
+  (defun polacz-linie (pt-dol pt-gora)
+    (setvar "cmdecho" 0)
+    
+    ;; Zapisz obecne ustawienia
+    (setq old_osmode (getvar "osmode"))
+    (setvar "osmode" 0)
+    (setq curr_layer (getvar "clayer"))
+    (setq curr_color (getvar "cecolor"))
+    
+    ;; Utwórz warstwę "GBD peszle" jeśli nie istnieje
+    (if (= (tblsearch "layer" "GBD peszle") nil)
+      (command "layer" "n" "GBD peszle" "c" "7" "GBD peszle" ""))
+    
+    ;; Przełącz na warstwę "GBD peszle"
+    (command "layer" "s" "GBD peszle" "")
+    (setvar "cecolor" "bylayer")
+    
+    ;; Pobierz współrzędne x z punktów
+    (setq x-pos (car pt-dol))
+    (setq y-dol (cadr pt-dol))
+    (setq y-gora (cadr pt-gora))
+    
+    ;; Oblicz punkty dla linii przesuniętych o 13 w prawo i w lewo
+    (setq pt-dol-prawo (list (+ x-pos 13) y-dol))
+    (setq pt-gora-prawo (list (+ x-pos 13) y-gora))
+    (setq pt-dol-lewo (list (- x-pos 13) y-dol))
+    (setq pt-gora-lewo (list (- x-pos 13) y-gora))
+    
+    ;; Narysuj linię prawą
+    (command "line" pt-dol-prawo pt-gora-prawo "")
+    
+    ;; Narysuj linię lewą
+    (command "line" pt-dol-lewo pt-gora-lewo "")
+    
+    ;; Przywróć pierwotne ustawienia
+    (command "layer" "s" curr_layer "")
+    (setvar "cecolor" curr_color)
+    (setvar "osmode" old_osmode)
+    (setvar "cmdecho" 1)
+    
+    (princ)
+  )
+  
+  
   (setvar "cmdecho" 0)
-  ; (setq pt1 (getpoint "\nPodaj pierwszy punkt (gorny punkt base rect): "))
-  ; (setq pt2 (getpoint "\nPodaj drugi punkt (dolny punkt base rect): "))
-  ; (setq pt3 (getpoint "\nPodaj trzeci punkt PANEL (najwyższy punkt): "))
-  ; (setq pt4 (getpoint "\nPodaj czwarty punkt PANEL (najnizszy punkt): "))
   
   (setq old_osmode (getvar "osmode"))
   (setvar "osmode" 0)
@@ -138,29 +178,29 @@
   (setvar "cmdecho" 1)
   (princ)
 )
-(defun c:rysujPanele ()
+(defun c:rysujPanelestare ()
   (defun rysuj-pole (ent basePoint offsetX ms)
-    (setq state (get-parameter-value ent "widoczność peszli"))
+    (setq state (get-parameter-value ent "STAN"))
     (setq name (vla-get-EffectiveName ent))
     (if (and (or (= name "GBD panel 50") (= name "GBD panel 60")))
       (progn
         (setq **is-block-correct** "T")
-        (setq szer (atof (get-attribute-value ent "PSZER")))
-        (setq wys (atof (get-attribute-value ent "PWYS")))
+        (setq szer (get-parameter-value ent "SZEROKOSC_PANELA"))
+        (setq wys (atof (get-attribute-value ent "WYSOKOSC_PANELA")))
         (setq pnr (get-attribute-value ent "PNR"))
-        (setq wysokoscKratki (atof (get-attribute-value ent "WYSOKOŚĆ_KRATKI")))
-        (setq wysokoscOsi (atof (get-attribute-value ent "WYSOKOŚĆ_OSI")))
+        (setq wysokoscKratki (atof (get-attribute-value ent "WYSOKOSC_KRATKI")))
+        (setq wysokoscOsi (atof (get-attribute-value ent "WYSOKOSC_OSI")))
+        (setq StretchRev (get-parameter-value ent "OTWOR_SZEROKOSC__POLOWA"))
+        (setq LenRev (get-parameter-value ent "OTWOR_POZYCJA_POZIOM"))
+        (setq FlipPoziom (get-parameter-value ent "LUSTRO_POZIOM"))
+        (setq FlipRev (get-parameter-value ent "OTWOR_LUSTRO"))
         (setq p1 (list (+ (car basePoint) offsetX) (cadr basePoint)))
         (setq p2 (list (+ (car p1) szer) (cadr p1)))
         (setq p3 (list (car p2) (+ (cadr p2) wys)))
         (setq p4 (list (car p1) (+ (cadr p1) wys)))
-        (setq layer (if (= name "GBD panel 50") "GBD panel" "GBD panel ppoz"))
+        (setq layer (if (= name "GBD panel 50") "GBD panele" "GBD panele ppoż"))
         (entmake (list (cons 0 "LWPOLYLINE") (cons 100 "AcDbEntity") (cons 8 layer) (cons 100 "AcDbPolyline")
                       (cons 90 4) (cons 70 1) (cons 10 p1) (cons 10 p2) (cons 10 p3) (cons 10 p4)))
-        (setq StretchRev (get-parameter-value ent "StretchRev"))
-        (setq LenRev (get-parameter-value ent "LenRev"))
-        (setq FlipPoziom (get-parameter-value ent "FlipPoziom"))
-        (setq FlipRev (get-parameter-value ent "FlipRev"))
         (setq szer2 (* StretchRev 2))
         (setq przesun (- LenRev 1230))
         (if (or 
@@ -181,24 +221,20 @@
         (setq blkInsertPt (list (+ (car basePoint) offsetX) (- (cadr basePoint) 300) 0))
         (setq blkRef (vla-InsertBlock ms (vlax-3D-point blkInsertPt) name 1.0 1.0 1.0 0.0))
         (vla-put-Layer blkRef layer)
-        (set-parameter-value blkRef "Len" szer)
-        (set-attribute-value blkRef "PWYS" wys)
+        (set-parameter-value blkRef "SZEROKOSC_PANELA" szer)
+        (set-attribute-value blkRef "WYSOKOSC_PANELA" wys)
         (set-attribute-value blkRef "PNR" pnr)
-        (set-attribute-value blkRef "WYSOKOŚĆ_KRATKI" (rtos wysokoscKratki))
-        (set-attribute-value blkRef "WYSOKOŚĆ_OSI" (rtos wysokoscOsi))
-        (set-parameter-value blkRef "widoczność peszli" state)
-        (set-parameter-value blkRef "StretchRev" StretchRev)
-        (set-parameter-value blkRef "LenRev" LenRev)
+        (set-attribute-value blkRef "WYSOKOSC_KRATKI" (rtos wysokoscKratki))
+        (set-attribute-value blkRef "WYSOKOSC_OSI" (rtos wysokoscOsi))
+        (set-parameter-value blkRef "STAN" state)
+        (set-parameter-value blkRef "OTWOR_SZEROKOSC__POLOWA" StretchRev)
+        (set-parameter-value blkRef "OTWOR_POZYCJA_POZIOM" LenRev)
+        (LM:setdynpropvalue blkRef "OTWOR_LUSTRO" FlipRev)
+        (LM:setdynpropvalue blkRef "LUSTRO_POZIOM" FlipPoziom)
         (setq dyn-props (vlax-invoke blkRef 'GetDynamicBlockProperties))
-        (foreach prop dyn-props
-          (if (= (strcase (vla-get-PropertyName prop)) "FLIPREV")
-            (vla-put-Value prop (vlax-make-variant FlipRev (vlax-variant-type (vla-get-Value prop)))))
-          (if (= (strcase (vla-get-PropertyName prop)) "FLIPPOZIOM")
-            (vla-put-Value prop (vlax-make-variant FlipPoziom (vlax-variant-type (vla-get-Value prop)))))
-        )
         (if (= FlipRev 1)
-          (set-parameter-value blkRef "AngRev" pi)
-          (set-parameter-value blkRef "AngRev" 0))
+          (set-parameter-value blkRef "OTWOR_ROTACJA" pi)
+          (set-parameter-value blkRef "OTWOR_ROTACJA" 0))
         (setq offsetX(+ offsetX szer 200))(setq offsetX-copy offsetX)
       )(setq **is-block-correct** "F")
     )
@@ -221,8 +257,6 @@
         )
       )
     )
-    
-    ;; Sortuj panele 60 (od najwyższego do najniższego, potem od najszerszego do najwęższego)
     (setq panele-60 (vl-sort panele-60 
       (function (lambda (a b)
         (setq ent-a (car a))
@@ -240,8 +274,6 @@
         )
       ))
     ))
-    
-    ;; Sortuj panele 50 (od najwyższego do najniższego, potem od najszerszego do najwęższego)
     (setq panele-50 (vl-sort panele-50 
       (function (lambda (a b)
         (setq ent-a (car a))
@@ -259,8 +291,6 @@
         )
       ))
     ))
-    
-    ;; Połącz listy: najpierw panele 60, potem panele 50
     (append panele-60 panele-50)
   )
 
@@ -290,6 +320,24 @@
   )
   (princ)
 )
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 (defun panel-rozszerzenie (text)
   (cond
     ((or (= text "kratka") (= text "drzwiczki rewizyjne")) "O")
@@ -309,7 +357,7 @@
       (while (< i (sslength ss))
         (setq ent (vlax-ename->vla-object (ssname ss i)))
         (setq name (vla-get-EffectiveName ent))
-        (setq state (get-parameter-value ent "widoczność peszli"))
+        (setq state (get-parameter-value ent "STAN"))
         (defun contains-any (str lst)
           (vl-some '(lambda (x) (vl-string-search x str)) lst))
 
@@ -421,6 +469,7 @@
   )
   (princ)
 )
+
 (defun get-ramki ()
   (setq ss (ssget "_X" '((0 . "INSERT"))))
   (setq i 0 ssramki '())
@@ -428,7 +477,7 @@
     (while (< i (sslength ss))
       (setq ent (vlax-ename->vla-object (ssname ss i)))
       (setq name (vla-get-EffectiveName ent))
-      (setq state (get-parameter-value ent "widoczność peszli"))
+      (setq state (get-parameter-value ent "STAN"))
       (if (= name "GBD panel RAMKA")
           (setq ssramki (cons ent ssramki))
       )
@@ -437,6 +486,7 @@
   )
   ssramki(princ)
 )
+
 (defun set-pnr (/ ent pnr letter index letter-counts base-pnr used-indices panel-item)
  (setq letter-counts '())
  (foreach panel-item sspanelens
@@ -462,6 +512,7 @@
  )
 )
 
+; PRZECHWYTYWANIE NADSTAWEK
 (defun c:zz ( / entI entIpos entP posP dx dy pnr )
   (foreach entI ssramki
     (setq entIpos (vlax-get entI 'InsertionPoint))
@@ -484,101 +535,6 @@
   )
   (princ)
 )
-(get-ramki)(get-panele)(get-panele-otwor)(get-NS)
-(check-ns-in-panels)
-
-
-
-
-
-
-(defun gbd-get-rules (/ obj xdata)
-  ; Szukamy obiektu z XData "GBD_RULES"
-  (setq obj (tblobjname "LAYER" "0"))  ; używamy warstwy 0 jako nosiciela
-  (if obj
-    (progn
-      (setq xdata (assoc -3 (entget obj '("GBD_RULES"))))
-      (if (and xdata (assoc "GBD_RULES" (cdr xdata)))
-        (read (cdr (assoc 1000 (cdr (assoc "GBD_RULES" (cdr xdata))))))
-        '()
-      )
-    )
-    '()
-  )
-)
-
-(defun gbd-set-rules (rules / obj)
-  ; Zapisujemy do XData warstwy 0
-  (setq obj (tblobjname "LAYER" "0"))
-  (if obj
-    (progn
-      ; Zarejestruj aplikację jeśli nie istnieje
-      (if (not (tblsearch "APPID" "GBD_RULES"))
-        (regapp "GBD_RULES")
-      )
-      ; Dodaj XData
-      (entmod (append (entget obj) 
-                     (list (list -3 (list "GBD_RULES" (cons 1000 (vl-prin1-to-string rules)))))))
-    )
-  )
-  rules
-)
-
-(defun c:gbd-edit (/ rules key val)
-  (setq rules (gbd-get-rules))
-  (initget "czy-podwalina jaka-wysokosc")
-  (setq key (getkword "\nKtórą regułę edytować? [czy-podwalina/jaka-wysokosc]: "))
-  (cond
-    ((= key "czy-podwalina")
-     (initget "PODWALINA CEOWNIK")
-     (setq val (getkword "\nWybierz: [PODWALINA/CEOWNIK]: "))
-    )
-    ((= key "jaka-wysokosc")
-     (setq val (getreal "\nPodaj wysokość: "))
-    )
-  )
-  
-  (if (and key val)
-    (progn
-      ; Sprawdź czy klucz już istnieje i zamień lub dodaj
-      (if (assoc key rules)
-        (setq rules (subst (cons key val) (assoc key rules) rules))
-        (setq rules (cons (cons key val) rules))
-      )
-      
-      (gbd-set-rules rules)
-      (princ (strcat "\nZmieniono " key " na " (vl-prin1-to-string val)))
-    )
-    (princ "\nAnulowano operację")
-  )
-  (princ)
-)
-
-; Funkcja pomocnicza do odczytywania konkretnej reguły
-(defun gbd-get-rule (rule-key / rules)
-  (setq rules (gbd-get-rules))
-  (cdr (assoc rule-key rules))
-)
-
-; Funkcja do wyświetlania wszystkich reguł
-(defun c:gbd-show (/ rules)
-  (setq rules (gbd-get-rules))
-  (if rules
-    (progn
-      (princ "\nAktualne reguły GBD:")
-      (foreach rule rules
-        (princ (strcat "\n  " (car rule) ": " (vl-prin1-to-string (cdr rule))))
-      )
-    )
-    (princ "\nBrak zapisanych reguł GBD")
-  )
-  (princ)
-)
-
-
-
-
-
 
 ;suma długości paneli do obliczenia potrzebnej podwaliny
 (defun c:SumLen ( / sel i ent val total)
@@ -590,13 +546,13 @@
       (setq i 0)
       (while (< i (sslength sel))
         (setq ent (vlax-ename->vla-object (ssname sel i)))
-        (setq val (get-parameter-value ent "Len"))
+        (setq val (get-parameter-value ent "SZEROKOSC_PANELA"))
         (if val
           (setq total (+ total val))
         )
         (setq i (1+ i))
       )
-      (princ (strcat "\nSuma wartości parametru \"Len\": " (rtos total 2 2)))
+      (princ (strcat "\nSuma wartości parametru \"SZEROKOSC_PANELA\": " (rtos total 2 2)))
     )
     (princ "\nBrak zaznaczonych obiektów.")
   )
@@ -626,7 +582,7 @@
 
 ;SPRAWDZIĆ CZY NIE MA GDZIEŚ PRZYPADKOWO NAŁOŻONEJ WARSTWY GBDROOM 
 (defun c:gbdroom ()
-  (setq layer (ssget "X" '((8 . "^GBD^OBSZAR^"))))
+  (setq layer (ssget "X" '((8 . "GBD-ZAKRES"))))
   (if layer (progn
     (sssetfirst nil layer)
     (command "_ISOLATEOBJECTS"))
@@ -665,6 +621,7 @@
   (princ)
 )
 
+;numeruje rastery sufitowe
 (defun c:sortceiling (/ doc space ent all-items global-counter main-number-map item width height area insert-pt new-block block-obj type-counts)
   
   (defun is-rectangle (ent / obj vertices p1 p2 p3 p4 d1 d2 d3 d4)
@@ -1030,5 +987,38 @@
 
 
 
+(get-ramki)(get-panele)(get-panele-otwor)(get-NS)
+(check-ns-in-panels)
 
 
+
+
+(defun c:select-ns (/ blks-kratka blks-ns blks-panels kratka-blks ns-blks stan panel-pos ns-pos has-ns)
+  (setq blks-kratka (get-blocks '("GBD PANEL") T))
+  (setq blks-ns (get-blocks '("peszel") T))
+  (setq blks-panels blks-kratka)
+  (setq kratka-blks '() ns-blks '())
+  
+  (foreach blk-data blks-panels
+    (setq panel-pos (vlax-get (car blk-data) 'InsertionPoint))
+    (setq has-ns nil)
+    (foreach ns-data blks-ns
+      (setq ns-pos (vlax-get (car ns-data) 'InsertionPoint))
+      (if (is-ns-in-panel (list panel-pos panel-pos) ns-pos)
+        (setq has-ns T)
+      )
+    )
+    (if has-ns (setq ns-blks (cons (car blk-data) ns-blks)))
+  )
+  
+  (foreach blk-data blks-kratka
+    (setq stan (LM:getdynpropvalue (car blk-data) "STAN"))
+    (if (and stan (wcmatch (strcase stan) "*KRATKA*"))
+      (setq kratka-blks (cons (car blk-data) kratka-blks))
+    )
+  )
+  
+  (if (setq all-selected (append kratka-blks ns-blks))
+    (blk-to-selection all-selected)
+  )
+)

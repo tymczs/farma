@@ -30,7 +30,7 @@
       (repeat (sslength ss)
         (setq ent (vlax-ename->vla-object (ssname ss i)))
         (setq blkName (get-block-name ent))
-        (setq state (get-parameter-value ent "widoczność peszli"))
+        (setq state (get-parameter-value ent "STAN"))
         (if (and (or (= blkName "GBD panel 50")(= blkName "GBD panel szyba 50")(= blkName "Drzwi alu GBD-50 1-skrzydłowe L")(= blkName "Drzwi alu GBD-50 1-skrzydłowe P")(= blkName "Drzwi alu GBD-50 2-skrzydłowe L")(= blkName "Drzwi alu GBD-50 2-skrzydłowe P")
                 (= blkName "GBD panel 60") (= blkName "GBD panel szyba 60")(= blkName "Drzwi alu GBD-60 1-skrzydłowe L")(= blkName "Drzwi alu GBD-60 1-skrzydłowe P")(= blkName "Drzwi alu GBD-60 2-skrzydłowe L")(= blkName "Drzwi alu GBD-60 2-skrzydłowe P")  
                 (= blkName "GBD panel GK")(= blkName "GBD panel okno 50"))

@@ -123,9 +123,11 @@
     
     (if (member blkName target-blocks)
       (progn
-        (setq peszla-visibility (get-parameter-value ent "widoczność peszli"))
-        (if (or (null peszla-visibility)
-                (not (member (strcase peszla-visibility) '("T" "P" "PN"))))
+        (setq peszla-visibility (get-parameter-value ent "STAN"))
+        (setq wspolczynnik-reakcji (get-attribute-value ent "*WSPOLCZYNNIK*REAKCJI*"))
+        
+        (if (or (null peszla-visibility) (eq wspolczynnik-reakcji "F")
+                (not (member (strcase peszla-visibility) '("ramka bez panela" "panel bez ramki"))))
           (progn
             ;; Pobieramy wszystkie potrzebne właściwości za jednym razem
             (setq panel-props (extract-dynamic-properties ent panel-config panel-type second-blk))
@@ -137,13 +139,13 @@
             (setq dimension-key (list height-value width-value index-value))
             
             ;; Inline funkcja assoc-dim-group zamiast defun
-            (if (eq (strcase status-state) "N")
+            (if (eq (strcase wspolczynnik-reakcji) "F")
               (progn
                 (setq dimension-group (assoc dimension-key n-dimension-groups))
                 (if dimension-group
                   (setq n-dimension-groups (subst (cons dimension-key (1+ (cdr dimension-group))) dimension-group n-dimension-groups))
                   (setq n-dimension-groups (cons (cons dimension-key 1) n-dimension-groups))))
-              (if (not (member (strcase status-state) '("T" "P" "NP")))
+              (if (not (member (strcase status-state) '("ramka bez panela" "panel bez ramki")))
                 (progn
                   (setq dimension-group (assoc dimension-key dimension-groups))
                   (if dimension-group
@@ -155,7 +157,8 @@
   (setq dimension-groups (sort-dimension-groups dimension-groups))
   (setq n-dimension-groups (sort-dimension-groups n-dimension-groups))
   (setq tableData '())
-  (setq headers (cdr (assoc "headers" panel-config)))
+  (setq headers '("oznaczenie" "szerokość\n[mm]" "wysokość\n[mm]" "powierzchnia\n[m²]" "ilość\n[szt.]" 
+                  "łączna powierzchnia\n[m²]" "uwagi" "obwód [m]" "piony\n[m]" "poziomy\n1x [m]"))
   (setq tableData (cons headers tableData))      
 
   (establish-dim-group dimension-groups)

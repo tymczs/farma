@@ -1,3 +1,4 @@
+; defines.lsp
 (vl-load-com)
 (vl-load-reactors)
 
@@ -12,8 +13,6 @@
 (setq door-base "Drzwi alu GBD-")
 (setq skrzydła '("1-skrzydłowe" "2-skrzydłowe" "P" "L" "S"))
 (setq block-types '("P" "PND" "PNS" "PPS" "PNO" "PPO" "PNH" "PPH" "B" "PS"))
-(setq headers '("oznaczenie" "szerokość\n[mm]" "wysokość\n[mm]" "powierzchnia\n[m²]" "ilość\n[szt.]" 
-"łączna powierzchnia\n[m²]" "uwagi" "obwód [m]" "piony\n[m]" "poziomy\n1x [m]"))
 
 (defun is-sufit-model (model-type) (eq model-type "sufit"))
 
@@ -43,6 +42,7 @@
        (strcat door-base model-type " " (nth 1 skrzydła) " " (nth 2 skrzydła))
        (strcat door-base model-type " " (nth 1 skrzydła) " " (nth 3 skrzydła))
        (strcat door-base model-type " " (nth 1 skrzydła) " " (nth 4 skrzydła))
+       
      )
     )
     (t nil) ; Usuń przypadki dla "blacha" i "sufit" w głównych modelach
@@ -52,7 +52,7 @@
 (defun get-block-types (panel-type)
   (cond
     ((eq panel-type "panel") (list "P" "PS"))
-    ((eq panel-type "okno") (list "PNO" "PPO"))
+    ((eq panel-type "okno") (list "PNS" "PPS"))
     ((eq panel-type "szyba") (list "PNS" "PPS"))
     ((eq panel-type "drzwi") (list "PND"))
     ((eq panel-type "blacha") (list "B"))
@@ -64,7 +64,7 @@
   (cond 
     ((eq panel-type "okno") (list "O"))
     ((eq panel-type "szyba") (list "S"))
-    ((eq panel-type "drzwi") (list "IDP" "IDL" "IDS"))
+    ((eq panel-type "drzwi") (list "IDP" "IDL" "IDS" "IDB"))
     (t nil)
   )
 )
@@ -162,10 +162,8 @@
       (cons "height-attr" (attr-make blk-types "WYS"))
       (cons "pnr-attr" (attr-make blk-types "NR"))
       (cons "index-prefix" model-type)
-      (cons "headers" headers)
       (cons "width-attr" (attr-make blk-types "SZER"))
       (cons "dnr-attr" (attr-make blk-index "NR"))
-      ;; Dodaj informację o wymaganym visibility state
       (cons "visibility-state" 
         (cond
           ((eq panel-type "blacha") "blacha")
@@ -434,7 +432,7 @@
                                           "GBD profil sufitowy nośny" 
                                           1.0 1.0 1.0 ang))
               (set-parameter-value blk "len ww" (distance p1 p2))
-              (set-parameter-value blk "ang" (/ (* ang 180.0) pi))
+              (set-parameter-value blk "ROTACJA" (/ (* ang 180.0) pi))
             )
           )
         )

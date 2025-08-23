@@ -3,7 +3,7 @@
 (defun clean-filename (name)
   (vl-string-translate "/\\:*?\"<>|" "_________" name)
 )
-
+      ; ;;    WYCIAGNIECIE SRODKA SPOMIEDZY AA BB
 (defun getpart (border ss / i ent vla-ent min-point max-point panel-center ssborder blk-data blk-pos)
   (setq ssborder (ssadd))
   (setq i 0)
@@ -27,7 +27,7 @@
                           0.0))
       (setq panel-center nil)
     )
-    
+          ; ;;   CZY PUNKT NALEZY DO OBSZARU
     (if (point-in-polygon panel-center border)
       (progn
         (ssadd ent ssborder)
@@ -42,15 +42,14 @@
   (setq initial-selection (ssget "_I"))
   (setq has-selected-gbdroom nil)
   (setq selected-borders (ssadd))
-  
-  ;; ZOPTYMALIZOWANE - jedna pętla zamiast dwóch
+  ; ZAZNACZONE COS 
   (if initial-selection
     (progn
       (setq i 0)
       (while (< i (sslength initial-selection))
         (setq ent (ssname initial-selection i))
         (setq ent-data (entget ent))
-        (if (= (cdr (assoc 8 ent-data)) "^GBD^OBSZAR^")
+        (if (= (cdr (assoc 8 ent-data)) "GBD-ZAKRES")
           (progn
             (ssadd ent selected-borders)
             (setq has-selected-gbdroom T)))
@@ -58,11 +57,11 @@
   
   (command "_.UNDO" "_BEGIN")
   (setq ss (ssget "X" (list (cons 0 "INSERT"))))
-  (setq mtexts (ssget "X" (list (cons 0 "MTEXT") (cons 8 "^GBD^ZAKRES^"))))
+  (setq mtexts (ssget "X" (list (cons 0 "MTEXT") (cons 8 "GBD-ZAKRES"))))
   
   (if (and has-selected-gbdroom (> (sslength selected-borders) 0))
     (setq borders-layer selected-borders)
-    (setq borders-layer (ssget "_X" (list (cons 8 "^GBD^OBSZAR^"))))
+    (setq borders-layer (ssget "_X" (list (cons 8 "GBD-ZAKRES"))))
   )
   
   (if (not borders-layer)
