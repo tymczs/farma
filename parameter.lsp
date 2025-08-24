@@ -76,6 +76,7 @@
  )
  result
 )
+(defun blk-to-name (e) (vla-get-Name (vlax-ename->vla-object e)))
 
 (defun get-panel-dim (blk)
   (list (atoi (LM:vl-getattributevalue blk "WYSOKOSC"))
@@ -83,7 +84,7 @@
         (fix (LM:getdynpropvalue blk "GRUBOSC")))
 )
 
-(setq **NAMES** '("GBD PANEL" "GBD PRZESZKLENIE" "GBD OKNO" "GBD DRZWI" "GBD RAMKA"))
+(setq **NAMES** '("GBD PANEL" "GBD PRZESZKLENIE" "GBD OKNO" "GBD DRZWI" "GBD RAMKA" "GBD BRAMA"))
 ; PESZLE>OTWOROWANIE>WZMOCNIENIE>NADSTAWKA>KANALIZACJA>NIERDZEWKA>MODYFIKOWANY>DOMIAR>EI
 (defun choose-letter-for-tags (blk / name)
   (setq name (vla-get-EffectiveName blk))
@@ -108,6 +109,15 @@
 (defun domiar-command () nil)
 (defun ei-command () nil)
 
+(defun get-unique-tags (ns-list)
+  (setq result "")
+  (foreach item ns-list
+    (setq tag (caddr item))
+    (if (and (not (equal tag "N"))
+             (not (vl-string-search tag result)))
+        (setq result (strcat result tag))))
+  result)
+
 (defun update-tags ()
   (setq prev-dims nil tag-counters nil)
   (foreach panel-dict ***PANELE-NS***
@@ -118,17 +128,32 @@
         (increment-tags tags)
         (setq tag-counters (init-tags tags)))
     (set-panel-index blk tags)
+    (handle-n-tags blk (cdr panel-dict))
     (setq prev-dims dims)
   ))
 
-(defun get-unique-tags (ns-list)
-  (setq result "")
-  (foreach item ns-list
-    (foreach char (vl-string->list (caddr item))
-      (if (not (vl-string-search (chr char) result))
-          (setq result (strcat result (chr char))))))
-  result)
-
+(defun handle-n-tags (panel-blk ns-list)
+  (setq panel-oznaczenie (LM:vl-getattributevalue panel-blk "OZNACZENIE")
+        n-items (vl-remove-if-not '(lambda (ns) (equal (caddr ns) "N")) ns-list))
+  (if n-items
+    (progn
+      (setq n-items (vl-sort n-items 
+        '(lambda (a b) (< (LM:getdynpropvalue (car a) "count_nad") 
+                          (LM:getdynpropvalue (car b) "count_nad")))))
+      (setq n-counter (if (assoc "N" tag-counters) (cdr (assoc "N" tag-counters)) 0))
+      (foreach n-item n-items
+        (setq n-counter (1+ n-counter))
+        (LM:vl-setattributevalue (car n-item) "OZNACZENIE" 
+          (strcat panel-oznaczenie "/N" (itoa n-counter)))
+        (LM:vl-setattributevalue (car n-item) "PSZER" 
+          (LM:getdynpropvalue panel-blk "SZEROKOSC"))
+      )
+      (setq tag-counters (if (assoc "N" tag-counters)
+                            (subst (cons "N" n-counter) (assoc "N" tag-counters) tag-counters)
+                            (cons (cons "N" n-counter) tag-counters)))
+    )
+  )
+)
 
 
 (defun increment-tags (tags)
@@ -153,7 +178,7 @@
   (LM:vl-setattributevalue blk "OZNACZENIE" index)
 )
 
-(defun is-multiple-wings (blk) (wcmatch (strcase (vla-get-EffectiveName blk)) "*2-SKRZYDŁOWE*"))
+(defun is-multiple-wings (blk) (wcmatch (LM:getdynpropvalue blk "STAN") "*podwójne*"))
 (defun is-50 (blk)(fix (LM:getdynpropvalue blk "GRUBOSC")))
 (defun is-podwalina (blk)
  (setq val1 (LM:vl-getattributevalue blk "*PODWALINA*"))
@@ -181,7 +206,7 @@
   (setq blks '())
   (vlax-for blk (vla-get-ModelSpace (vla-get-ActiveDocument (vlax-get-acad-object)))
     (if (and (eq "AcDbBlockReference" (vla-get-ObjectName blk))
-             (setq match (vl-some '(lambda (n) (if (wcmatch (strcase (vla-get-EffectiveName blk)) (strcase (strcat "*" n "*"))) n)) names))(print (is-50 blk))
+             (setq match (vl-some '(lambda (n) (if (wcmatch (strcase (vla-get-EffectiveName blk)) (strcase (strcat "*" n "*"))) n)) names))
              (or (eq width-factor T) (and (or (= width-factor 50) (= width-factor 60)) (progn (setq thickness (is-50 blk)) (= thickness width-factor))))
         )
       (setq blks (cons (list blk match) blks)))
@@ -371,6 +396,8 @@
                 (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "P" ii filter)))
               ((equal name "GBD DRZWI")
                 (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "PND" ii filter)))
+              ((equal name "GBD BRAMA")
+                (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "PNB" ii filter)))
             )
             (setq prev-wys (if (setq temp (LM:vl-getattributevalue (car data) "WYSOKOSC")) (atoi temp) 0)
                   prev-szer (cond 
@@ -394,7 +421,7 @@
     (if wys
       (cond
         ((equal name "GBD PRZESZKLENIE")
-              (setq wys-pod (LM:vl-getattributevalue blk "WYSOKOSC_NASADY_OTWORU") wys-otw (LM:vl-getattributevalue blk "WYSOKOSC_W_SWIETLE"))
+              (setq wys-pod (LM:vl-getattributevalue blk "WYSOKOSC_NASADY_OTWORU") wys-otw (LM:vl-getattributevalue blk "WYSOKOSC_OTWORU"))
               (if wys-otw
                 (progn
                   (if (not (vl-catch-all-error-p (vl-catch-all-apply 'is-podwalina (list blk))))
@@ -403,33 +430,82 @@
                   (if (and wys-pod (> (atoi wys-pod) 0)) (LM:vl-setattributevalue blk "PNSWYS" (- (atoi wys) (atoi wys-pod) (atoi wys-otw) 5)))
                   (LM:vl-setattributevalue blk "DWYS" (/ (atoi wys-otw) 10))
                   (LM:vl-setattributevalue blk "DSZER" (/ (fix szer) 10)))))
+        
+        
         ((equal name "GBD PANEL")
               (LM:vl-setattributevalue blk "PSZER" (fix szer))
               (if (not (vl-catch-all-error-p (vl-catch-all-apply 'is-podwalina (list blk))))
                   (LM:vl-setattributevalue blk "PWYS" (- (atoi wys) 80))
-                  (LM:vl-setattributevalue blk "PWYS" wys)))
-        ((wcmatch (strcase name) "*GBD DRZWI*")
-              (setq wys-otw (LM:vl-getattributevalue blk "WYSOKOSC_W_SWIETLE"))
-              (if (setq 
-                    szer-p (LM:getdynpropvalue blk "SZEROKOSC_PRAWY") 
-                    szer-l (LM:getdynpropvalue blk "SZEROKOSC_LEWY"))
-                  (progn
-                    (LM:vl-setattributevalue blk "DWYS" (/ (atoi wys-otw) 10))
-                    (LM:vl-setattributevalue blk "PNDWYS" (- (atoi wys) (atoi wys-otw) 75))
-                    (LM:vl-setattributevalue blk "DSZER" (/ (+ (fix szer-p)(fix szer-l)) 10))
-                    (LM:vl-setattributevalue blk "PNDSZER" (+ (+ (fix szer-p)(fix szer-l)) 260))
-                  )
-                (progn )
+                  (LM:vl-setattributevalue blk "PWYS" wys))
+              (if (wcmatch (LM:getdynpropvalue blk "STAN") "*kratka*") (progn(setq 
+                                                                                  otwor-szer (LM:vl-getattributevalue blk "OTWOR_SZEROKOSC")
+                                                                              )
+                                                                              (if otwor-szer (LM:setdynpropvalue blk "stretchrev" (/ (atoi otwor-szer) 2)))
+                                                                        )
               )
         )
+        
+        
+        ((wcmatch (strcase name) "*GBD DRZWI*")
+        (setq wys-otw (LM:vl-getattributevalue blk "WYSOKOSC_PRZEJSCIA")
+              szer-p (LM:getdynpropvalue blk "SZEROKOSC_PRAWY")
+              szer-l (LM:getdynpropvalue blk "SZEROKOSC_LEWY"))
+        (if (or szer-p szer-l)
+          (progn
+            (LM:vl-setattributevalue blk "DWYS" (/ (atoi wys-otw) 10))
+            (LM:vl-setattributevalue blk "PNDWYS" (- (atoi wys) (atoi wys-otw) 75))
+            (if (is-multiple-wings blk)
+              (progn
+                (LM:vl-setattributevalue blk "DSZER" (/ (+ (fix szer-p)(fix szer-l)) 10))
+                (LM:vl-setattributevalue blk "PNDSZER" (+ (+ (fix szer-p)(fix szer-l)) 260)))
+              (progn
+                (setq szer (if szer-p szer-p szer-l))
+                (LM:vl-setattributevalue blk "DSZER" (/ (fix szer) 10))
+                (LM:vl-setattributevalue blk "PNDSZER" (+ (fix szer) 200)))))
+              )
+        )
+        
+        
         ((equal name "GBD RAMKA")
               (setq nr-nad (LM:vl-getattributevalue blk "NUMER_NADSTAWKI"))
-              (if nr-nad (LM:setdynpropvalue blk "count_nad" (+ -170 (* (atoi nr-nad) 200)))))
+              (if nr-nad (LM:setdynpropvalue blk "count_nad" (+ -170 (* (atoi nr-nad) 200)))
+              )
+        )
+        
+        
+        ((equal name "GBD BRAMA")
+              (if (setq wys-otw (LM:vl-getattributevalue blk "WYSOKOSC_PRZEJSCIA")
+                    szer-otw (LM:getdynpropvalue blk "SZEROKOSC_BRAMA")
+                    szer-panel (LM:getdynpropvalue blk "SZEROKOSC_PANEL"))
+                
+                  (progn
+                    (LM:vl-setattributevalue blk "DWYS" (/ (atoi wys-otw) 10))
+                    (LM:vl-setattributevalue blk "PNDWYS" (- (atoi wys)(atoi wys-otw) 75))
+                    (LM:vl-setattributevalue blk "DSZER" (/ (fix szer-otw) 10))
+                    (LM:vl-setattributevalue blk "PNDSZER" (+ (+ (fix szer-otw)(* (fix szer-panel) 2)) 260))
+                  )
+              )
+        )
       )
     )
   )
   (princ)
 )
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -612,7 +688,7 @@
     (setq pnr (LM:vl-getattributevalue ent "OZNACZENIE"))
     (setq wysokoscKratki (atof (LM:vl-getattributevalue ent "WYSOKOSC_KRATKI")))
     (setq wysokoscOsi (atof (LM:vl-getattributevalue ent "WYSOKOSC_OSI")))
-    (setq StretchRev (LM:getdynpropvalue ent "OTWOR_SZEROKOSC__POLOWA"))
+    (setq StretchRev (atof (LM:vl-getattributevalue ent "OTWOR_SZEROKOSC")))
     (setq LenRev (LM:getdynpropvalue ent "OTWOR_POZYCJA_POZIOM"))
     (setq FlipPoziom (LM:getdynpropvalue ent "LUSTRO_POZIOM"))
     (setq FlipRev (LM:getdynpropvalue ent "OTWOR_LUSTRO"))
@@ -671,7 +747,7 @@
     (LM:vl-setattributevalue blkRef "WYSOKOSC_KRATKI" (rtos wysokoscKratki))
     (LM:vl-setattributevalue blkRef "WYSOKOSC_OSI" (rtos wysokoscOsi))
     (LM:setdynpropvalue blkRef "STAN" state)
-    (LM:setdynpropvalue blkRef "OTWOR_SZEROKOSC__POLOWA" (fix StretchRev))
+    (LM:setdynpropvalue blkRef "OTWOR_SZEROKOSC" (rtos StretchRev))
     (LM:setdynpropvalue blkRef "OTWOR_POZYCJA_POZIOM" (fix LenRev))
     (LM:setdynpropvalue blkRef "OTWOR_LUSTRO" (fix FlipRev))
     (LM:setdynpropvalue blkRef "LUSTRO_POZIOM" (fix FlipPoziom))
@@ -859,7 +935,7 @@
    (setq blk (car panel-item)
          len (LM:getdynpropvalue blk "SZEROKOSC")
          lenrev (LM:getdynpropvalue blk "OTWOR_POZYCJA_POZIOM")
-         stretchrev (LM:getdynpropvalue blk "OTWOR_SZEROKOSC__POLOWA")
+         stretchrev (LM:vl-getattributevalue blk "OTWOR_SZEROKOSC")
          stan (LM:getdynpropvalue blk "STAN")
          pnr (LM:vl-getattributevalue blk "OZNACZENIE")
          lustro-poziom (LM:getdynpropvalue blk "LUSTRO_POZIOM")
