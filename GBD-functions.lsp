@@ -536,6 +536,32 @@
   (princ)
 )
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ;suma długości paneli do obliczenia potrzebnej podwaliny
 (defun c:SumLen ( / sel i ent val total)
   (setq sel (ssget "_I")) ; pobierz aktualnie zaznaczone obiekty
@@ -558,6 +584,64 @@
   )
   (princ)
 )
+(defun c:sumpl ()
+  (setq ss (ssget "_I"))
+  (if ss
+    (progn
+      (setq total-length 0.0
+            count 0)
+      (repeat (sslength ss)
+        (setq ent (ssname ss count)
+              obj (vlax-ename->vla-object ent))
+        (if (or (eq "AcDbPolyline" (vla-get-objectname obj))
+                (eq "AcDb2dPolyline" (vla-get-objectname obj))
+                (eq "AcDb3dPolyline" (vla-get-objectname obj)))
+          (setq total-length (+ total-length (vla-get-length obj)))
+        )
+        (setq count (1+ count))
+      )
+      (princ (strcat "\nCałkowita długość polylines: " (rtos total-length 2 2) " mm"))
+    )
+    (princ "\nBrak zaznaczenia")
+  )
+  (princ)
+)
+(defun c:sumlensufit ()
+  (setq ss (ssget "_I"))
+  (if ss
+    (progn
+      (setq total-len-ww 0.0
+            count 0)
+      (repeat (sslength ss)
+        (setq ent (ssname ss count)
+              obj (vlax-ename->vla-object ent)
+              len-ww (LM:getdynpropvalue obj "len ww"))
+        (if len-ww
+          (setq total-len-ww (+ total-len-ww len-ww))
+        )
+        (setq count (1+ count))
+      )
+      (setq total-meters (/ total-len-ww 1000.0))
+      (princ (strcat "\nCałkowita długość 'len ww': " (rtos total-meters 2 2) " m"))
+    )
+    (princ "\nBrak zaznaczenia")
+  )
+  (princ)
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 ;zamien na pożądaną warstwe
 (defun c:ll (/ name layers layer found)

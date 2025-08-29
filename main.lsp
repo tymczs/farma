@@ -161,8 +161,44 @@
           (ssadd (ssname ss i) combined-ss)
           (setq i (1+ i))))))
   
-  combined-ss)
+  combined-ss
+)
+(defun safe-write-multi-worksheet-file (filepath all-data partname / file xml-content result success) 
+  (setq success nil)
+  (setq result (vl-catch-all-apply 
+                 '(lambda () 
+                    (if (findfile filepath) (progn 
+                        (while (null (vl-file-delete filepath)) 
+                          (prompt 
+                            (strcat "\nPlik " 
+                                    filepath
+                                    " jest otwarty. Zamknij Excel i naciśnij Enter aby kontynuować..."
+                            )
+                          )(getstring)
+                        )
+                      )
+                    )
+                    (setq xml-content (create-multi-worksheet-xml all-data partname))
+                    (if xml-content (progn 
+                        (setq file (open filepath "w"))
+                        (if file (progn 
+                            (write-line xml-content file)
+                            (close file)
+                            (setq success T)
+                          )(prompt (strcat "\nNie można otworzyć pliku: " filepath))
+                        )
+                      )(prompt "\nNie udało się utworzyć zawartości XML.")
+                    )
+                    success)))
 
+  (if (vl-catch-all-error-p result) 
+    (progn 
+      (princ "\nWystąpił błąd: ")
+      (princ (vl-catch-all-error-message result))
+      nil
+    )
+    result
+  ))
 (defun ptable (ss partname / all-data config-cache) 
   (setq all-data '())
   (setq config-cache '()) ; Cache dla konfiguracji
@@ -264,45 +300,3 @@
   (princ)
 )
 
-(defun safe-write-multi-worksheet-file (filepath all-data partname / file xml-content result success) 
-  (setq success nil)
-  (setq result (vl-catch-all-apply 
-                 '(lambda () 
-                    (if (findfile filepath) (progn 
-                        (while (null (vl-file-delete filepath)) 
-                          (prompt 
-                            (strcat "\nPlik " 
-                                    filepath
-                                    " jest otwarty. Zamknij Excel i naciśnij Enter aby kontynuować..."
-                            )
-                          )(getstring)
-                        )
-                      )
-                    )
-                    (setq xml-content (create-multi-worksheet-xml all-data partname))
-                    (if xml-content (progn 
-                        (setq file (open filepath "w"))
-                        (if file (progn 
-                            (write-line xml-content file)
-                            (close file)
-                            (setq success T)
-                          )
-                          (prompt (strcat "\nNie można otworzyć pliku: " filepath))
-                        )
-                      )
-                      (prompt "\nNie udało się utworzyć zawartości XML.")
-                    )
-                    success
-                  )
-               )
-  )
-
-  (if (vl-catch-all-error-p result) 
-    (progn 
-      (princ "\nWystąpił błąd: ")
-      (princ (vl-catch-all-error-message result))
-      nil
-    )
-    result
-  )
-)

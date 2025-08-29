@@ -1,6 +1,6 @@
 (load "xml-core.lsp")
 
-(defun get-galena-data (/ blks panel-data suma-ilosc suma-powierzchnia suma-obwod szer wys pow obw)
+(defun get-data (/ blks panel-data suma-ilosc suma-powierzchnia suma-obwod szer wys pow obw)
   (setq blks (get-blocks '("GBD PANEL") T))
   (setq panel-data '() suma-ilosc 0 suma-powierzchnia 0 suma-obwod 0)
   (foreach blk-data blks
@@ -61,21 +61,22 @@
   )
 )
 
-(defun c:gxml (/ filepath galena-data headers)
+(defun c:gxml (/ filepath data headers)
   (setq filepath (strcat (get-target-folder) 
                          (vl-string-subst "_panele.xml" "_elementy.xml" (get-filename))))
   (setq headers '("Oznaczenie" "Szerokość\n[mm]" "Wysokość\n[mm]" "Powierzchnia\n[m2]" 
                   "Ilość\n[szt.]" "Łączna powierzchnia\n[m2]" "Obwód\n[m]" "Piony\n[m]" "Poziomy\n1x [m]"))
-  (setq galena-data (get-galena-data))
+  (setq data (get-data))
   (princ (strcat "\nArgumenty dla create-xml-file:"))
   (princ (strcat "\n1. filepath: " filepath))
   (princ (strcat "\n2. title: GALENA..."))
   (princ (strcat "\n3. headers count: " (itoa (length headers))))
-  (princ (strcat "\n4. data-rows count: " (itoa (length galena-data))))
-  (princ (strcat "\n5. col-widths count: " (itoa (length '(90 70 70 80 50 80 50 50 50 70)))))
-  (if galena-data
+  (princ (strcat "\n4. data-rows count: " (itoa (length data))))
+  (princ (strcat "\n5. col-widths count: " (itoa (length '(90 70 70 80 50 80 50 50 50)))))
+  (if data
+    ; POPRAWKA: zmieniono z 10 kolumn na 9 (zgodnie z liczbą nagłówków)
     (create-xml-file filepath "GALENA Wrocław – DODATKOWE\n\nPanele systemowe GBD-panel 50\n\nRAL 9010 MAT" 
-                     headers galena-data '(90 70 70 80 50 80 50 50 70))
+                     headers data '(90 70 70 80 50 80 50 50 50))
     (princ "\nBrak danych do eksportu")
   )
 )

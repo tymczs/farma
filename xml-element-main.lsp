@@ -54,6 +54,7 @@
 )
 
 (defun c:wxml (/ filepath file style-content project-name headers filename target-folder project-path)
+  (print "s")
   (setq project-path (getvar "DWGPREFIX"))
   (if (null project-path)
     (setq target-folder (strcat (getenv "USERPROFILE") "\\Documents\\"))

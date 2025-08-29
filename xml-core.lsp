@@ -52,53 +52,56 @@
       <Alignment ss:Horizontal=\"Center\" ss:Vertical=\"Center\" ss:WrapText=\"1\"/>
       <Font ss:Bold=\"1\" ss:Size=\"12\"/>
       <Interior ss:Color=\"#E9E9E9\" ss:Pattern=\"Solid\"/>
+      <Borders>
+        " (border-content "Bottom" 1) "
+        " (border-content "Left" 1) "
+        " (border-content "Top" 1) "
+        " (border-content "Right" 1) "
+      </Borders>
     </Style>"
   )
 )
 
 (defun write-xml-header (file)
-  (wl "<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
-  (wl "<?mso-application progid=\"Excel.Sheet\"?>")
-  (wl "<Workbook xmlns=\"urn:schemas-microsoft-com:office:spreadsheet\"")
-  (wl " xmlns:o=\"urn:schemas-microsoft-com:office:office\"")
-  (wl " xmlns:x=\"urn:schemas-microsoft-com:office:excel\"")
-  (wl " xmlns:ss=\"urn:schemas-microsoft-com:office:spreadsheet\">")
+  (wl "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" file)
+  (wl "<?mso-application progid=\"Excel.Sheet\"?>" file)
+  (wl "<Workbook xmlns=\"urn:schemas-microsoft-com:office:spreadsheet\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\" xmlns:ss=\"urn:schemas-microsoft-com:office:spreadsheet\">" file)
 )
 
 (defun write-xml-styles (file styles)
-  (wl "<Styles>")
-  (wl styles)
-  (wl "</Styles>")
+  (wl "<Styles>" file)
+  (wl styles file)
+  (wl "</Styles>" file)
 )
 
 (defun write-xml-table-start (file col-widths)
-  (wl "<Worksheet ss:Name=\"Arkusz1\">")
-  (wl "<Table ss:ExpandedColumnCount=\"100\" ss:ExpandedRowCount=\"100\">")
+  (wl "<Worksheet ss:Name=\"Arkusz1\">" file)
+  (wl "<Table ss:ExpandedColumnCount=\"100\" ss:ExpandedRowCount=\"100\">" file)
   (foreach width col-widths
-    (wl (strcat "<Column ss:Width=\"" (itoa width) "\"/>"))
+    (wl (strcat "<Column ss:Width=\"" (itoa width) "\"/>") file)
   )
 )
 
 (defun write-xml-cell (file text style merge-across data-type)
-  (wl (strcat "<Cell ss:StyleID=\"" style "\" ss:MergeAcross=\"" (itoa merge-across) "\">"))
-  (wl (strcat "<Data ss:Type=\"" data-type "\">"))
-  (wl (encode-polish-chars (vl-string-translate "\n" "&#10;" text)))
-  (wl "</Data>")
-  (wl "</Cell>")
+  (wl (strcat "<Cell ss:StyleID=\"" style "\" ss:MergeAcross=\"" (itoa merge-across) "\">") file)
+  (wl (strcat "<Data ss:Type=\"" data-type "\">") file)
+  (wl (encode-polish-chars (vl-string-translate "\n" "&#10;" text)) file)
+  (wl "</Data>" file)
+  (wl "</Cell>" file)
 )
 
 (defun write-xml-row (file height cells)
-  (wl (strcat "<Row ss:Height=\"" (itoa height) "\">"))
+  (wl (strcat "<Row ss:Height=\"" (itoa height) "\">") file)
   (foreach cell cells
     (write-xml-cell file (nth 0 cell) (nth 1 cell) (nth 2 cell) (nth 3 cell))
   )
-  (wl "</Row>")
+  (wl "</Row>" file)
 )
 
 (defun write-xml-footer (file)
-  (wl "</Table>")
-  (wl "</Worksheet>")
-  (wl "</Workbook>")
+  (wl "</Table>" file)
+  (wl "</Worksheet>" file)
+  (wl "</Workbook>" file)
 )
 
 (defun create-xml-file (filepath title headers data-rows col-widths / file)

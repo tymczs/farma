@@ -6,7 +6,7 @@
              (wcmatch (get-block-name obj) "WZOR projekt")
              (not result))
       (setq result (mapcar '(lambda (tag) (LM:vl-getattributevalue obj tag))
-                           '("*PODWALINA*" "CHWYT" "RAL" "WYSOKOSC" "SUFIT")))))
+                           '("PODWALINA" "CHWYT" "RAL" "WYSOKOSC" "SUFIT")))))
   result
 )
 (defun calculations ()
@@ -28,8 +28,9 @@
   )
   (setq blks (get-blocks '("GBD wyoblenie" "GBD slup narozny") T))
   (foreach blk-data blks
-    (setq stan (LM:getdynpropvalue (car blk-data) "STAN")
-          srodek (vlax-get blk-data 'InsertionPoint))
+    (setq obj (car blk-data)  ; Extract the VLA-OBJECT from the list
+          stan (LM:getdynpropvalue obj "STAN")
+          srodek (vlax-get obj 'InsertionPoint))  ; Use obj instead of blk-data
     
     (cond
       ((equal stan "1 częściowe") (setq sum-wyoblenie-pojedyncze (1+ sum-wyoblenie-pojedyncze)))

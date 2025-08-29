@@ -9,19 +9,19 @@
   (LM:SetDynamicPropValue blk "LUSTRO_POZIOM" 0)
   (LM:SetDynamicPropValue blk "LUSTRO_POZIOM" 0)
 )
-;; Get Dynamic Block Property Value  -  Lee Mac
+
+
+(setq **NAMES** '("GBD PANEL" "GBD PRZESZKLENIE" "GBD OKNO" "GBD DRZWI" "GBD RAMKA" "GBD BRAMA"))
+
+
 (defun LM:getdynpropvalue ( blk prp )
     (setq prp (strcase prp))
     (vl-some '(lambda ( x ) (if (= prp (strcase (vla-get-propertyname x))) (vlax-get x 'value)))
         (vlax-invoke blk 'getdynamicblockproperties)
-    )
-)
-;; Get Attribute Value  -  Lee Mac
+    ))
 (defun LM:vl-getattributevalue ( blk tag )
     (setq tag (strcase tag))
-    (vl-some '(lambda ( att ) (if (= tag (strcase (vla-get-tagstring att))) (vla-get-textstring att))) (vlax-invoke blk 'getattributes))
-)
-;; Set Dynamic Block Property Value  -  Lee Mac
+    (vl-some '(lambda ( att ) (if (= tag (strcase (vla-get-tagstring att))) (vla-get-textstring att))) (vlax-invoke blk 'getattributes)))
 (defun LM:setdynpropvalue ( blk prp val )
     (setq prp (strcase prp))
     (vl-some
@@ -34,9 +34,7 @@
             )
         )
         (vlax-invoke blk 'getdynamicblockproperties)
-    )
-)
-;; Set Attribute Value  -  Lee Mac
+    ))
 (defun LM:vl-setattributevalue ( blk tag val )
     (setq tag (strcase tag))
     (vl-some
@@ -46,9 +44,7 @@
             )
         )
         (vlax-invoke blk 'getattributes)
-    )
-)
-;; Get Attribute Values  -  Lee Mac
+    ))
 (defun LM:vl-getattributevalues ( blk )
     (mapcar '(lambda ( att ) (cons (vla-get-tagstring att) (vla-get-textstring att))) (vlax-invoke blk 'getattributes))
 )
@@ -56,17 +52,14 @@
 (defun selection-to-blk ()
   (if (> (sslength (ssget "_I")) 0)
     (vlax-ename->vla-object (ssname (ssget "_I") 0))
-  )
-)
-; UZYSKUJE ZAZNACZENIE ZE WSKAZANYCH OBIEKTÓW
+  ))
 (defun blk-to-selection (selection)
   (setq ss (ssadd))
   (foreach ns-blk selection
     (ssadd (vlax-vla-object->ename ns-blk) ss)
   )
   (sssetfirst nil ss)
-  ss
-)
+  ss)
 (defun name-to-blk (name / result)
  (vlax-for blk (vla-get-ModelSpace (vla-get-ActiveDocument (vlax-get-acad-object)))
    (if (and (eq "AcDbBlockReference" (vla-get-ObjectName blk))
@@ -74,17 +67,10 @@
      (setq result (cons blk result))
    )
  )
- result
-)
+ result)
 (defun blk-to-name (e) (vla-get-Name (vlax-ename->vla-object e)))
 
-(defun get-panel-dim (blk)
-  (list (atoi (LM:vl-getattributevalue blk "WYSOKOSC"))
-        (fix (LM:getdynpropvalue blk "SZEROKOSC"))
-        (fix (LM:getdynpropvalue blk "GRUBOSC")))
-)
 
-(setq **NAMES** '("GBD PANEL" "GBD PRZESZKLENIE" "GBD OKNO" "GBD DRZWI" "GBD RAMKA" "GBD BRAMA"))
 ; PESZLE>OTWOROWANIE>WZMOCNIENIE>NADSTAWKA>KANALIZACJA>NIERDZEWKA>MODYFIKOWANY>DOMIAR>EI
 (defun choose-letter-for-tags (blk / name)
   (setq name (vla-get-EffectiveName blk))
@@ -117,9 +103,13 @@
              (not (vl-string-search tag result)))
         (setq result (strcat result tag))))
   result)
-
+(defun get-panel-dim (blk)
+  (list (atoi (LM:vl-getattributevalue blk "WYSOKOSC"))
+        (fix (LM:getdynpropvalue blk "SZEROKOSC"))
+        (fix (LM:getdynpropvalue blk "GRUBOSC")))
+)
 (defun update-tags ()
-  (setq prev-dims nil tag-counters nil)
+  (setq prev-dims nil tag-counters nil result-list nil)
   (foreach panel-dict ***PANELE-NS***
     (setq blk (car panel-dict)
           tags (get-unique-tags (cdr panel-dict))
@@ -128,31 +118,54 @@
         (increment-tags tags)
         (setq tag-counters (init-tags tags)))
     (set-panel-index blk tags)
-    (handle-n-tags blk (cdr panel-dict))
+    (setq handle-result (handle-n-tags blk (cdr panel-dict)))
+    (if (cadr handle-result)
+        (setq result-list (append result-list (cadr handle-result))))
     (setq prev-dims dims)
-  ))
+  )
+  result-list
+)
 
 (defun handle-n-tags (panel-blk ns-list)
   (setq panel-oznaczenie (LM:vl-getattributevalue panel-blk "OZNACZENIE")
-        n-items (vl-remove-if-not '(lambda (ns) (equal (caddr ns) "N")) ns-list))
+        n-items (vl-remove-if-not '(lambda (ns) (equal (caddr ns) "N")) ns-list)
+        n-item-list nil
+        assoc-list nil)
   (if n-items
     (progn
       (setq n-items (vl-sort n-items 
         '(lambda (a b) (< (LM:getdynpropvalue (car a) "count_nad") 
                           (LM:getdynpropvalue (car b) "count_nad")))))
-      (setq n-counter (if (assoc "N" tag-counters) (cdr (assoc "N" tag-counters)) 0))
+      (setq n-counter (if (assoc "N" tag-counters) (cdr (assoc "N" tag-counters)) 1)
+            prev-pszer nil 
+            prev-pwys nil
+      )
       (foreach n-item n-items
-        (setq n-counter (1+ n-counter))
+        (setq current-pszer (LM:getdynpropvalue panel-blk "SZEROKOSC")
+              current-pwys (LM:vl-getattributevalue (car n-item) "WYSOKOSC"))
+        
         (LM:vl-setattributevalue (car n-item) "OZNACZENIE" 
-          (strcat panel-oznaczenie "/N" (itoa n-counter)))
-        (LM:vl-setattributevalue (car n-item) "PSZER" 
-          (LM:getdynpropvalue panel-blk "SZEROKOSC"))
+            (strcat panel-oznaczenie "/N" (itoa n-counter)))
+        (LM:vl-setattributevalue (car n-item) "PSZER" current-pszer)
+        (LM:vl-setattributevalue (car n-item) "PWYS"  current-pwys)
+        (setq n-item-list (cons (car n-item) n-item-list))
+        (if (wcmatch (LM:getdynpropvalue (car n-item) "STAN") "*przeszklenie*")
+            (setq assoc-list (cons (cons panel-blk (car n-item)) assoc-list))
+            (progn 
+                       (if  (not (and (equal current-pszer prev-pszer) (equal current-pwys prev-pwys)))
+                            (progn  
+                                  (setq n-counter (1+ n-counter))
+                                  (setq prev-pszer current-pszer prev-pwys current-pwys)
+                            ))
+            )
+        )
       )
       (setq tag-counters (if (assoc "N" tag-counters)
                             (subst (cons "N" n-counter) (assoc "N" tag-counters) tag-counters)
                             (cons (cons "N" n-counter) tag-counters)))
     )
   )
+  (list n-item-list assoc-list)
 )
 
 
@@ -181,22 +194,11 @@
 (defun is-multiple-wings (blk) (wcmatch (LM:getdynpropvalue blk "STAN") "*podwójne*"))
 (defun is-50 (blk)(fix (LM:getdynpropvalue blk "GRUBOSC")))
 (defun is-podwalina (blk)
- (setq val1 (LM:vl-getattributevalue blk "*PODWALINA*"))
+ (setq val1 (LM:vl-getattributevalue blk "PODWALINA"))
  (cond
    ((equal val1 "T") T)
    ((equal val1 "F") nil)
-   ((equal (cdr (assoc "*PODWALINA*" (wzor-projekt))) "T") T))
-)
-(defun is-index-again (data prev-wys prev-szer prev-grub)
-  (setq wys (atoi (LM:vl-getattributevalue (car data) "WYSOKOSC"))
-        szer (cond 
-               ((setq temp (LM:getdynpropvalue (car data) "SZEROKOSC")) (fix temp))
-               ((and (setq temp1 (LM:getdynpropvalue (car data) "SZEROKOSC_PRAWY"))
-                     (setq temp2 (LM:getdynpropvalue (car data) "SZEROKOSC_LEWY")))
-                 (+ (fix temp1) (fix temp2)))
-               (t 0))
-        grub (fix (LM:getdynpropvalue (car data) "GRUBOSC")))
-  (and (equal wys prev-wys) (equal szer prev-szer) (equal grub prev-grub))
+   ((equal (cdr (assoc "PODWALINA" (wzor-projekt))) "T") T))
 )
 
 (defun wzor-projekt ()(LM:vl-getattributevalues (car (name-to-blk "WZOR projekt"))))
@@ -207,7 +209,8 @@
   (vlax-for blk (vla-get-ModelSpace (vla-get-ActiveDocument (vlax-get-acad-object)))
     (if (and (eq "AcDbBlockReference" (vla-get-ObjectName blk))
              (setq match (vl-some '(lambda (n) (if (wcmatch (strcase (vla-get-EffectiveName blk)) (strcase (strcat "*" n "*"))) n)) names))
-             (or (eq width-factor T) (and (or (= width-factor 50) (= width-factor 60)) (progn (setq thickness (is-50 blk)) (= thickness width-factor))))
+             (or (eq width-factor T) (and (or (= width-factor 50) (= width-factor 60) (= width-factor 12)) 
+                                          (progn (setq thickness (is-50 blk)) (= thickness width-factor))))
         )
       (setq blks (cons (list blk match) blks)))
   )
@@ -299,7 +302,7 @@
 ; KTÓRE PANELE SĄ NIESTANDARDOWE?
 (defun collect-panel-ns ()
   (setq ns-data (get-ns-position) ***PANELE-NS*** '())
-  (foreach panel-data (sort-panels (get-blocks '("GBD PANEL" "GBD PRZESZKLENIE") T))
+  (foreach panel-data (sort-panels (get-blocks '("GBD PANEL" "GBD PRZESZKLENIE") T) T)
     (setq panel-blk (car panel-data)
           panel-pos (get-panel-position panel-blk)
           ns-list '())
@@ -319,61 +322,89 @@
       )
     )
   )
-  (print-panele-ns ***PANELE-NS***)
+  ; (print-panele-ns ***PANELE-NS***)
   (princ)
 )
 
+(defun update-tags-hole (ramki-przeszklenia)
+ (setq drzwi-counter 0)
+ (foreach filter '(50 60)
+   (foreach data (sort-panels (get-blocks '("GBD DRZWI") filter) T)
+     (setq drzwi-counter (1+ drzwi-counter))
+     (LM:vl-setattributevalue (car data) "OZNACZENIE_OTWORU" 
+       (strcat "D" (itoa (/ filter 10)) (if (< drzwi-counter 10) "0") (itoa drzwi-counter)))))
+ 
+ (foreach filter '(50 60)
+   (setq sorted-przeszklenia (sort-panels (get-blocks '("GBD PRZESZKLENIE") filter) T)
+         ramki-filter (vl-remove-if-not '(lambda (x) (= (is-50 (car x)) filter)) ramki-przeszklenia)
+         all-przeszklenia (append sorted-przeszklenia ramki-filter)
+         all-sorted (sort-panels all-przeszklenia T)
+         ii 0 prev-dszer nil prev-dwys nil)
+   (foreach data all-sorted
+     (setq target-obj (if (assoc (car data) ramki-przeszklenia) 
+                         (cdr (assoc (car data) ramki-przeszklenia))
+                         (car data))
+           dszer (LM:vl-getattributevalue target-obj "DSZER")
+           dwys (LM:vl-getattributevalue target-obj "DWYS"))
+     (if (not (and (equal dszer prev-dszer) (equal dwys prev-dwys)))
+       (setq ii (1+ ii)))
+     (LM:vl-setattributevalue target-obj "OZNACZENIE_OTWORU"
+       (strcat "S" (itoa (/ filter 10)) (if (< ii 10) "0") (itoa ii)))
+     (setq prev-dszer dszer prev-dwys dwys)))
+ (princ)
+)
+
+
 ; SORTUJE GRUBOSC>WYSOKOSC>SZEROKOSC>ID
-(defun sort-panels (panel-list)
+
+(defun sort-panels (panel-list f-pps)
   (vl-sort panel-list
     '(lambda (a b / grub-a grub-b wys-a wys-b szer-a szer-b)
-      (setq grub-a (fix (LM:getdynpropvalue (car a) "GRUBOSC"))
-            grub-b (fix (LM:getdynpropvalue (car b) "GRUBOSC"))
-            wys-a (atoi (LM:vl-getattributevalue (car a) "WYSOKOSC"))
-            wys-b (atoi (LM:vl-getattributevalue (car b) "WYSOKOSC"))
-            szer-a (cond 
-                    ((setq temp (LM:getdynpropvalue (car a) "SZEROKOSC")) (fix temp))
-                    ((and (setq temp1 (LM:getdynpropvalue (car a) "SZEROKOSC_PRAWY"))
-                          (setq temp2 (LM:getdynpropvalue (car a) "SZEROKOSC_LEWY")))
-                      (+ (fix temp1) (fix temp2)))
-                    (t 0))
-            szer-b (cond 
-                    ((setq temp (LM:getdynpropvalue (car b) "SZEROKOSC")) (fix temp))
-                    ((and (setq temp1 (LM:getdynpropvalue (car b) "SZEROKOSC_PRAWY"))
-                          (setq temp2 (LM:getdynpropvalue (car b) "SZEROKOSC_LEWY")))
-                      (+ (fix temp1) (fix temp2)))
-                    (t 0)))
-      (or (> grub-a grub-b) 
-          (and (= grub-a grub-b) (> wys-a wys-b)) 
-          (and (= grub-a grub-b) (= wys-a wys-b) (> szer-a szer-b)))
+      (setq grub     (lambda (blk)(fix (LM:getdynpropvalue blk "GRUBOSC")))
+            wys (lambda (blk)(oblicz-wys blk f-pps))
+            szer     (lambda (blk)(cond 
+                            ((setq temp (LM:getdynpropvalue blk "SZEROKOSC")) 
+                              (fix temp))
+                            ((and (setq temp1 (LM:getdynpropvalue blk "SZEROKOSC_PRAWY"))
+                                  (setq temp2 (LM:getdynpropvalue blk "SZEROKOSC_LEWY")))
+                              (+ (fix temp1) (fix temp2)))
+                            (t 0)
+                    )))
+      (or (> (grub (car a)) (grub (car b))) 
+          (and (= (grub (car a)) (grub (car b))) (> (wys (car a)) (wys (car b)))) 
+          (and (= (grub (car a)) (grub (car b))) (= (wys (car a)) (wys (car b))) (> (szer (car a)) (szer (car b)))))
     )
   )
 )
-
-(defun update-tags-hole ()
-  (setq drzwi-counter 0)
-  (foreach filter '(50 60)
-    (foreach data (sort-panels (get-blocks '("GBD DRZWI") filter))
-      (setq drzwi-counter (1+ drzwi-counter))
-      (LM:vl-setattributevalue (car data) "OZNACZENIE_OTWORU" 
-        (strcat "D" (itoa (/ filter 10)) (if (< drzwi-counter 10) "0") (itoa drzwi-counter)))))
-  
-  (foreach filter '(50 60)
-    (setq sorted-przeszklenia (sort-panels (get-blocks '("GBD PRZESZKLENIE") filter))
-          ii 0 prev-dszer nil prev-dwys nil)
-    (foreach data sorted-przeszklenia
-      (setq dszer (LM:vl-getattributevalue (car data) "DSZER")
-            dwys (LM:vl-getattributevalue (car data) "DWYS"))
-      (if (not (and (equal dszer prev-dszer) (equal dwys prev-dwys)))
-        (setq ii (1+ ii)))
-      (LM:vl-setattributevalue (car data) "OZNACZENIE_OTWORU"
-        (strcat "S" (itoa (/ filter 10)) (if (< ii 10) "0") (itoa ii)))
-      (setq prev-dszer dszer prev-dwys dwys)))
-  (princ)
-)
-
 ; ———————————— MAIN ———————————————
 ; WYZNACZA PODSTAWOWE INDEKSY PANELI
+(defun is-index-again (data prev-wys prev-szer prev-grub f-pps)
+ (setq blk (car data)
+       wys (oblicz-wys blk f-pps)
+       szer (cond 
+              ((setq temp (LM:getdynpropvalue blk "SZEROKOSC")) (fix temp))
+              ((and (setq temp1 (LM:getdynpropvalue blk "SZEROKOSC_PRAWY"))
+                    (setq temp2 (LM:getdynpropvalue blk "SZEROKOSC_LEWY")))
+                (+ (fix temp1) (fix temp2)))
+              (t 0))
+       grub (fix (LM:getdynpropvalue blk "GRUBOSC")))
+ (and (equal wys prev-wys) (equal szer prev-szer) (equal grub prev-grub))
+)
+
+(defun oblicz-wys (blk f-pps)
+  (setq wys-tmp (atoi (LM:vl-getattributevalue blk "WYSOKOSC"))
+        podwalina (if (equal (LM:vl-getattributevalue blk "PODWALINA") "T") 80 0))
+  (cond
+    ((and (setq temp1 (LM:vl-getattributevalue blk "WYSOKOSC_PRZEJSCIA"))
+          (setq temp2 (LM:vl-getattributevalue blk "WYSOKOSC_POSADOWIENIA_PRZEJSCIA")))
+            (if f-pps
+                (- wys-tmp (atoi temp1) podwalina)
+                (- (- wys-tmp (atoi temp1)) (atoi temp2))))
+    ((setq temp1 (LM:vl-getattributevalue blk "WYSOKOSC_PRZEJSCIA"))
+            (- wys-tmp (atoi temp1)))
+    (t (- wys-tmp podwalina)))
+)
+
 (defun c:indeksowanie ()
   (collect-panel-ns)
   (defun index-value (prefix ii filter)(strcat prefix (if (< ii 10)(strcat (itoa (/ filter 10))"0"(itoa ii))
@@ -383,35 +414,133 @@
     (if (not (equal name "GBD RAMKA")) 
       (progn    
         (foreach filter '(50 60)
-          (setq sorted-blocks (sort-panels (get-blocks (list name) filter))
-                ii 0 prev-wys nil prev-szer nil prev-grub nil)
-          (foreach data sorted-blocks
-            (if (not (is-index-again data prev-wys prev-szer prev-grub))
-                (setq ii (1+ ii)))
+            (setq sorted-blocks (sort-panels (get-blocks (list name) filter) T)
+                  ii 0
+                  ij 0
+                  prev-wys-pps nil 
+                  prev-wys-pns nil
+                  prev-szer nil 
+                  prev-grub nil)
+
             (cond 
               ((or (equal name "GBD PRZESZKLENIE") (equal name "GBD OKNO"))
-                (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "PPS" ii filter) )
-                (LM:vl-setattributevalue (car data) "OZNACZENIE2" (index-value "PNS" ii filter)))
-              ((equal name "GBD PANEL")
-                (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "P" ii filter)))
-              ((equal name "GBD DRZWI")
-                (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "PND" ii filter)))
-              ((equal name "GBD BRAMA")
-                (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "PNB" ii filter)))
+              (setq sorted-blocks-pns (sort-panels (get-blocks (list name) filter) nil))
+              
+              (foreach data sorted-blocks-pns
+                (if (not (is-index-again data prev-wys-pns prev-szer prev-grub nil))
+                    (setq ij (1+ ij)))
+                (LM:vl-setattributevalue (car data) "OZNACZENIE2" (index-value "PNS" ij filter))
+                (setq prev-wys-pns (oblicz-wys (car data) nil)
+                      prev-szer (cond 
+                                  ((setq temp (LM:getdynpropvalue (car data) "SZEROKOSC")) (fix temp))
+                                  ((and (setq temp1 (LM:getdynpropvalue (car data) "SZEROKOSC_PRAWY"))
+                                        (setq temp2 (LM:getdynpropvalue (car data) "SZEROKOSC_LEWY")))
+                                    (+ (fix temp1) (fix temp2))))
+                      prev-grub (if (setq temp (LM:getdynpropvalue (car data) "GRUBOSC")) (fix temp) 0)))
+              
+              (setq prev-wys-pps nil prev-szer nil prev-grub nil)
+              
+              (foreach data sorted-blocks
+                (if (not (is-index-again data prev-wys-pps prev-szer prev-grub T))
+                    (setq ii (1+ ii)))
+                (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "PPS" ii filter))
+                (setq prev-wys-pps (oblicz-wys (car data) T)
+                      prev-szer (cond 
+                                  ((setq temp (LM:getdynpropvalue (car data) "SZEROKOSC")) (fix temp))
+                                  ((and (setq temp1 (LM:getdynpropvalue (car data) "SZEROKOSC_PRAWY"))
+                                        (setq temp2 (LM:getdynpropvalue (car data) "SZEROKOSC_LEWY")))
+                                    (+ (fix temp1) (fix temp2))))
+                      prev-grub (if (setq temp (LM:getdynpropvalue (car data) "GRUBOSC")) (fix temp) 0))))
+              
+              (t (foreach data sorted-blocks
+                  (if (not (is-index-again data prev-wys-pps prev-szer prev-grub T))
+                      (setq ii (1+ ii)))
+                  (cond 
+                    ((equal name "GBD PANEL")
+                      (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "P" ii filter)))
+                    ((equal name "GBD DRZWI")
+                      (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "PND" ii filter)))
+                    ((equal name "GBD BRAMA")
+                      (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "PNB" ii filter))))
+                  (setq prev-wys-pps (oblicz-wys (car data) T)
+                        prev-szer (cond 
+                                    ((setq temp (LM:getdynpropvalue (car data) "SZEROKOSC")) (fix temp))
+                                    ((and (setq temp1 (LM:getdynpropvalue (car data) "SZEROKOSC_PRAWY"))
+                                          (setq temp2 (LM:getdynpropvalue (car data) "SZEROKOSC_LEWY")))
+                                      (+ (fix temp1) (fix temp2))))
+                        prev-grub (if (setq temp (LM:getdynpropvalue (car data) "GRUBOSC")) (fix temp) 0)
+                  )
+                )
+              )
             )
-            (setq prev-wys (if (setq temp (LM:vl-getattributevalue (car data) "WYSOKOSC")) (atoi temp) 0)
-                  prev-szer (cond 
-                              ((setq temp (LM:getdynpropvalue (car data) "SZEROKOSC")) (fix temp))
-                              ((and (setq temp1 (LM:getdynpropvalue (car data) "SZEROKOSC_PRAWY"))
-                                    (setq temp2 (LM:getdynpropvalue (car data) "SZEROKOSC_LEWY")))
-                                (+ (fix temp1) (fix temp2))))
-                  prev-grub (if (setq temp (LM:getdynpropvalue (car data) "GRUBOSC")) (fix temp) 0))
-          )
         )
       )
     )
   )
-  (update-tags)(update-tags-hole)
+  
+ 
+  ; (foreach filter '(50 60)
+  ;     (setq sorted-blocks (sort-panels (get-blocks (list name) filter) T)
+  ;           ii 0
+  ;           prev-wys-pps nil 
+  ;           prev-szer nil 
+  ;           prev-grub nil)
+
+  ;     (cond 
+  ;       ((or (equal name "GBD PRZESZKLENIE") (equal name "GBD OKNO"))
+  ;       (setq sorted-blocks-pns (sort-panels (get-blocks (list name) filter) nil))
+        
+  ;       (foreach data sorted-blocks-pns
+  ;         (if (not (is-index-again data prev-wys-pns prev-szer prev-grub nil))
+  ;             (setq ij (1+ ij)))
+  ;         (LM:vl-setattributevalue (car data) "OZNACZENIE2" (index-value "PNS" ij filter))
+  ;         (setq prev-wys-pns (oblicz-wys (car data) nil)
+  ;               prev-szer (cond 
+  ;                           ((setq temp (LM:getdynpropvalue (car data) "SZEROKOSC")) (fix temp))
+  ;                           ((and (setq temp1 (LM:getdynpropvalue (car data) "SZEROKOSC_PRAWY"))
+  ;                                 (setq temp2 (LM:getdynpropvalue (car data) "SZEROKOSC_LEWY")))
+  ;                             (+ (fix temp1) (fix temp2))))
+  ;               prev-grub (if (setq temp (LM:getdynpropvalue (car data) "GRUBOSC")) (fix temp) 0)))
+        
+  ;       (setq prev-wys-pps nil prev-szer nil prev-grub nil)
+        
+  ;       (foreach data sorted-blocks
+  ;         (if (not (is-index-again data prev-wys-pps prev-szer prev-grub T))
+  ;             (setq ii (1+ ii)))
+  ;         (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "PPS" ii filter))
+  ;         (setq prev-wys-pps (oblicz-wys (car data) T)
+  ;               prev-szer (cond 
+  ;                           ((setq temp (LM:getdynpropvalue (car data) "SZEROKOSC")) (fix temp))
+  ;                           ((and (setq temp1 (LM:getdynpropvalue (car data) "SZEROKOSC_PRAWY"))
+  ;                                 (setq temp2 (LM:getdynpropvalue (car data) "SZEROKOSC_LEWY")))
+  ;                             (+ (fix temp1) (fix temp2))))
+  ;               prev-grub (if (setq temp (LM:getdynpropvalue (car data) "GRUBOSC")) (fix temp) 0))))
+        
+  ;       (t (foreach data sorted-blocks
+  ;           (if (not (is-index-again data prev-wys-pps prev-szer prev-grub T))
+  ;               (setq ii (1+ ii)))
+  ;           (cond 
+  ;             ((equal name "GBD PANEL")
+  ;               (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "P" ii filter)))
+  ;             ((equal name "GBD DRZWI")
+  ;               (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "PND" ii filter)))
+  ;             ((equal name "GBD BRAMA")
+  ;               (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "PNB" ii filter))))
+  ;           (setq prev-wys-pps (oblicz-wys (car data) T)
+  ;                 prev-szer (cond 
+  ;                             ((setq temp (LM:getdynpropvalue (car data) "SZEROKOSC")) (fix temp))
+  ;                             ((and (setq temp1 (LM:getdynpropvalue (car data) "SZEROKOSC_PRAWY"))
+  ;                                   (setq temp2 (LM:getdynpropvalue (car data) "SZEROKOSC_LEWY")))
+  ;                               (+ (fix temp1) (fix temp2))))
+  ;                 prev-grub (if (setq temp (LM:getdynpropvalue (car data) "GRUBOSC")) (fix temp) 0)
+  ;           )
+  ;         )
+  ;       )
+  ;     )
+  ; )
+  
+  (setq ramki-przeszklenia (update-tags))
+  (update-tags-hole ramki-przeszklenia)
 )
 ; ———————————— MAIN ———————————————
 ; AKTUALIZUJE DANE ATRYBUTOWE W SCENIE
@@ -421,20 +550,22 @@
     (if wys
       (cond
         ((equal name "GBD PRZESZKLENIE")
-              (setq wys-pod (LM:vl-getattributevalue blk "WYSOKOSC_NASADY_OTWORU") wys-otw (LM:vl-getattributevalue blk "WYSOKOSC_OTWORU"))
+              (setq wys-pod (LM:vl-getattributevalue blk "WYSOKOSC_NASADY_PRZEJSCIA") wys-otw (LM:vl-getattributevalue blk "WYSOKOSC_PRZEJSCIA"))
               (if wys-otw
                 (progn
-                  (if (not (vl-catch-all-error-p (vl-catch-all-apply 'is-podwalina (list blk))))
-                    (LM:vl-setattributevalue blk "PPSWYS" (- (atoi wys-otw) 80))
-                    (LM:vl-setattributevalue blk "PPSWYS" wys-otw))
-                  (if (and wys-pod (> (atoi wys-pod) 0)) (LM:vl-setattributevalue blk "PNSWYS" (- (atoi wys) (atoi wys-pod) (atoi wys-otw) 5)))
+                  (LM:vl-setattributevalue blk "PPSSZER" (fix szer))
+                  (LM:vl-setattributevalue blk "PNSSZER" (fix szer))
+                  (if (equal (LM:vl-getattributevalue blk "PODWALINA") "T")
+                      (LM:vl-setattributevalue blk "PPSWYS" (- (atoi wys-pod) 80))
+                      (LM:vl-setattributevalue blk "PPSWYS" (atoi wys-pod)))
+                  (LM:vl-setattributevalue blk "PNSWYS" (- (atoi wys)(atoi wys-pod)(atoi wys-otw) 5))
                   (LM:vl-setattributevalue blk "DWYS" (/ (atoi wys-otw) 10))
                   (LM:vl-setattributevalue blk "DSZER" (/ (fix szer) 10)))))
         
         
         ((equal name "GBD PANEL")
               (LM:vl-setattributevalue blk "PSZER" (fix szer))
-              (if (not (vl-catch-all-error-p (vl-catch-all-apply 'is-podwalina (list blk))))
+              (if (equal (LM:vl-getattributevalue blk "PODWALINA") "T")
                   (LM:vl-setattributevalue blk "PWYS" (- (atoi wys) 80))
                   (LM:vl-setattributevalue blk "PWYS" wys))
               (if (wcmatch (LM:getdynpropvalue blk "STAN") "*kratka*") (progn(setq 
@@ -447,22 +578,22 @@
         
         
         ((wcmatch (strcase name) "*GBD DRZWI*")
-        (setq wys-otw (LM:vl-getattributevalue blk "WYSOKOSC_PRZEJSCIA")
-              szer-p (LM:getdynpropvalue blk "SZEROKOSC_PRAWY")
-              szer-l (LM:getdynpropvalue blk "SZEROKOSC_LEWY"))
-        (if (or szer-p szer-l)
-          (progn
-            (LM:vl-setattributevalue blk "DWYS" (/ (atoi wys-otw) 10))
-            (LM:vl-setattributevalue blk "PNDWYS" (- (atoi wys) (atoi wys-otw) 75))
-            (if (is-multiple-wings blk)
-              (progn
-                (LM:vl-setattributevalue blk "DSZER" (/ (+ (fix szer-p)(fix szer-l)) 10))
-                (LM:vl-setattributevalue blk "PNDSZER" (+ (+ (fix szer-p)(fix szer-l)) 260)))
-              (progn
-                (setq szer (if szer-p szer-p szer-l))
-                (LM:vl-setattributevalue blk "DSZER" (/ (fix szer) 10))
-                (LM:vl-setattributevalue blk "PNDSZER" (+ (fix szer) 200)))))
-              )
+              (setq wys-otw (LM:vl-getattributevalue blk "WYSOKOSC_PRZEJSCIA")
+                    szer-p (LM:getdynpropvalue blk "SZEROKOSC_PRAWY")
+                    szer-l (LM:getdynpropvalue blk "SZEROKOSC_LEWY"))
+              (if (or szer-p szer-l)
+                (progn
+                  (LM:vl-setattributevalue blk "DWYS" (/ (atoi wys-otw) 10))
+                  (LM:vl-setattributevalue blk "PNDWYS" (- (atoi wys) (atoi wys-otw) 75))
+                  (if (is-multiple-wings blk)
+                    (progn
+                      (LM:vl-setattributevalue blk "DSZER" (/ (+ (fix szer-p)(fix szer-l)) 10))
+                      (LM:vl-setattributevalue blk "PNDSZER" (+ (+ (fix szer-p)(fix szer-l)) 260)))
+                    (progn
+                      (setq szer (if szer-p szer-p szer-l))
+                      (LM:vl-setattributevalue blk "DSZER" (/ (fix szer) 10))
+                      (LM:vl-setattributevalue blk "PNDSZER" (+ (fix szer) 200)))))
+                    )
         )
         
         
@@ -470,6 +601,17 @@
               (setq nr-nad (LM:vl-getattributevalue blk "NUMER_NADSTAWKI"))
               (if nr-nad (LM:setdynpropvalue blk "count_nad" (+ -170 (* (atoi nr-nad) 200)))
               )
+              (if (equal  (LM:getdynpropvalue blk "STAN") "przeszklenie")
+                  (progn 
+                          (setq 
+                                wys (LM:vl-getattributevalue blk "WYSOKOSC")
+                                szer (LM:vl-getattributevalue blk "SZEROKOSC")
+                          )
+                          (LM:vl-setattributevalue blk "DWYS" (/ (atoi wys) 10))
+                          (LM:vl-setattributevalue blk "DSZER" (/ (atoi szer) 10))
+                  )
+              )
+              (LM:vl-setattributevalue blk "PWYS" (atoi wys))
         )
         
         
@@ -499,6 +641,43 @@
 
 
 
+
+
+
+
+
+
+
+
+(defun c:get-kratka ()
+  (setq panels (get-blocks '("GBD panel 50" "GBD panel 60") T))
+  (setq kratka-panels 
+    (vl-remove-if-not 
+      '(lambda (panel-pair)
+         (setq blk (car panel-pair))
+         (wcmatch (LM:getdynpropvalue blk "STAN") "*kratka*")
+       ) 
+       panels
+    )
+  )
+  (setq blk-list (mapcar 'car kratka-panels))
+  (blk-to-selection blk-list)
+)
+
+(defun c:get-slup-frez ()
+  (setq panels (get-blocks '("GBD slup narozny") T))
+  (setq kratka-panels 
+    (vl-remove-if-not 
+      '(lambda (panel-pair)
+         (setq blk (car panel-pair))
+         (wcmatch (LM:getdynpropvalue blk "rodzaje paneli") "*60*")
+       ) 
+       panels
+    )
+  )
+  (setq blk-list (mapcar 'car kratka-panels))
+  (blk-to-selection blk-list)
+)
 
 
 
@@ -678,7 +857,7 @@
   (setvar "cmdecho" 1)
   (princ)
 )
-(defun c:rysujPanele ()
+(defun c:nowe-rysujPanele ()
   (defun rysuj-pole (ent basePoint offsetX ms)
     (setq state (LM:getdynpropvalue ent "STAN"))
     (setq name (vla-get-EffectiveName ent))
@@ -695,7 +874,7 @@
     (setq p1_temp (list (+ (car basePoint) offsetX) (cadr basePoint)))
     (setq p2_temp (list (+ (car p1_temp) szer) (cadr p1_temp)))
     (setq p1 p1_temp)
-    (setq p2 p2_temp)(print grub)
+    (setq p2 p2_temp)
     (setq layer (if (= grub 50) "GBD panele" "GBD panele ppoż"))
     (if (is-podwalina ent)
     (progn
