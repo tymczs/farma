@@ -963,7 +963,6 @@
           )
         )
         
-        ;; Panele inspekcyjne
         (is-inspekcyjny
           (progn
             (setq count-key (strcat main-num "-" layer-type "-I"))
@@ -983,7 +982,6 @@
           )
         )
         
-        ;; Zwykłe panele - bez licznika, wszystkie mają ten sam ID
         (T
           (setq final-id (strcat layer-type main-num))
         )
@@ -1036,7 +1034,6 @@
     )
   )
   
-  (vl-load-com)
   (setq doc (vla-get-activedocument (vlax-get-acad-object))
         space (vla-get-modelspace doc)
         all-items '()
@@ -1045,7 +1042,7 @@
   ;; Zbieranie wszystkich elementów z wszystkich warstw
   (setq all-items (append all-items (collect-layer-items "GBD panel sufit" "PS" nil nil)))
   (setq all-items (append all-items (collect-layer-items "GBD blacha" "B" nil nil)))
-  (setq all-items (append all-items (collect-layer-items "GBD panel sufit domiar" "PS" T nil)))
+  (setq all-items (append all-items (collect-layer-items "GBD sufit domiar" "PS" T nil)))
   (setq all-items (append all-items (collect-layer-items "GBD blacha domiar" "B" T nil)))
   (setq all-items (append all-items (collect-layer-items "GBD blacha inspekcyjna" "B" nil T)))
   
@@ -1058,7 +1055,7 @@
   ;; Przetwarzanie każdej warstwy z użyciem wspólnej mapy numerów
   (process-layer-with-map "GBD panel sufit" "PS" nil nil)
   (process-layer-with-map "GBD blacha" "B" nil nil)
-  (process-layer-with-map "GBD panel sufit domiar" "PS" T nil)
+  (process-layer-with-map "GBD sufit domiar" "PS" T nil)
   (process-layer-with-map "GBD blacha domiar" "B" T nil)
   (process-layer-with-map "GBD blacha inspekcyjna" "B" nil T)
   

@@ -479,66 +479,7 @@
   )
   
  
-  ; (foreach filter '(50 60)
-  ;     (setq sorted-blocks (sort-panels (get-blocks (list name) filter) T)
-  ;           ii 0
-  ;           prev-wys-pps nil 
-  ;           prev-szer nil 
-  ;           prev-grub nil)
 
-  ;     (cond 
-  ;       ((or (equal name "GBD PRZESZKLENIE") (equal name "GBD OKNO"))
-  ;       (setq sorted-blocks-pns (sort-panels (get-blocks (list name) filter) nil))
-        
-  ;       (foreach data sorted-blocks-pns
-  ;         (if (not (is-index-again data prev-wys-pns prev-szer prev-grub nil))
-  ;             (setq ij (1+ ij)))
-  ;         (LM:vl-setattributevalue (car data) "OZNACZENIE2" (index-value "PNS" ij filter))
-  ;         (setq prev-wys-pns (oblicz-wys (car data) nil)
-  ;               prev-szer (cond 
-  ;                           ((setq temp (LM:getdynpropvalue (car data) "SZEROKOSC")) (fix temp))
-  ;                           ((and (setq temp1 (LM:getdynpropvalue (car data) "SZEROKOSC_PRAWY"))
-  ;                                 (setq temp2 (LM:getdynpropvalue (car data) "SZEROKOSC_LEWY")))
-  ;                             (+ (fix temp1) (fix temp2))))
-  ;               prev-grub (if (setq temp (LM:getdynpropvalue (car data) "GRUBOSC")) (fix temp) 0)))
-        
-  ;       (setq prev-wys-pps nil prev-szer nil prev-grub nil)
-        
-  ;       (foreach data sorted-blocks
-  ;         (if (not (is-index-again data prev-wys-pps prev-szer prev-grub T))
-  ;             (setq ii (1+ ii)))
-  ;         (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "PPS" ii filter))
-  ;         (setq prev-wys-pps (oblicz-wys (car data) T)
-  ;               prev-szer (cond 
-  ;                           ((setq temp (LM:getdynpropvalue (car data) "SZEROKOSC")) (fix temp))
-  ;                           ((and (setq temp1 (LM:getdynpropvalue (car data) "SZEROKOSC_PRAWY"))
-  ;                                 (setq temp2 (LM:getdynpropvalue (car data) "SZEROKOSC_LEWY")))
-  ;                             (+ (fix temp1) (fix temp2))))
-  ;               prev-grub (if (setq temp (LM:getdynpropvalue (car data) "GRUBOSC")) (fix temp) 0))))
-        
-  ;       (t (foreach data sorted-blocks
-  ;           (if (not (is-index-again data prev-wys-pps prev-szer prev-grub T))
-  ;               (setq ii (1+ ii)))
-  ;           (cond 
-  ;             ((equal name "GBD PANEL")
-  ;               (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "P" ii filter)))
-  ;             ((equal name "GBD DRZWI")
-  ;               (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "PND" ii filter)))
-  ;             ((equal name "GBD BRAMA")
-  ;               (LM:vl-setattributevalue (car data) "OZNACZENIE" (index-value "PNB" ii filter))))
-  ;           (setq prev-wys-pps (oblicz-wys (car data) T)
-  ;                 prev-szer (cond 
-  ;                             ((setq temp (LM:getdynpropvalue (car data) "SZEROKOSC")) (fix temp))
-  ;                             ((and (setq temp1 (LM:getdynpropvalue (car data) "SZEROKOSC_PRAWY"))
-  ;                                   (setq temp2 (LM:getdynpropvalue (car data) "SZEROKOSC_LEWY")))
-  ;                               (+ (fix temp1) (fix temp2))))
-  ;                 prev-grub (if (setq temp (LM:getdynpropvalue (car data) "GRUBOSC")) (fix temp) 0)
-  ;           )
-  ;         )
-  ;       )
-  ;     )
-  ; )
-  
   (setq ramki-przeszklenia (update-tags))
   (update-tags-hole ramki-przeszklenia)
 )
@@ -637,6 +578,57 @@
 
 
 
+
+
+
+
+(defun c:profile-sie-przecinaja ()
+  (setq ss (ssget "X" '((0 . "INSERT"))))
+  (setq nosne nil)
+  (setq poprzeczki nil)
+  (setq ile 0)
+  
+  (if ss
+    (progn
+      (setq i 0)
+      (repeat (sslength ss)
+        (setq ent (ssname ss i))
+        (setq obj (vlax-ename->vla-object ent))
+        (setq effname (vla-get-effectivename obj))
+        
+        (cond
+          ((= effname "GBD profil sufitowy nośny")
+           (setq nosne (cons ent nosne)))
+          ((= effname "GBD profil sufitowy poprzeczka")
+           (setq poprzeczki (cons ent poprzeczki)))
+        )
+        (setq i (1+ i))
+      )
+      
+      (foreach n nosne
+        (foreach p poprzeczki
+          (setq obj1 (vlax-ename->vla-object n))
+          (setq obj2 (vlax-ename->vla-object p))
+          (vla-getboundingbox obj1 'min1 'max1)
+          (vla-getboundingbox obj2 'min2 'max2)
+          (setq bb1min (vlax-safearray->list min1))
+          (setq bb1max (vlax-safearray->list max1))
+          (setq bb2min (vlax-safearray->list min2))
+          (setq bb2max (vlax-safearray->list max2))
+          
+          (if (and (<= (car bb1min) (car bb2max))
+                   (>= (car bb1max) (car bb2min))
+                   (<= (cadr bb1min) (cadr bb2max))
+                   (>= (cadr bb1max) (cadr bb2min)))
+            (setq ile (1+ ile))
+          )
+        )
+      )
+    )
+  )
+  
+  (princ (strcat "\nPrzeciecia: " (itoa ile)))
+)
 
 
 
