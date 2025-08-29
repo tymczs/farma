@@ -359,3 +359,55 @@
   
   current-row
 )
+(defun create-multi-worksheet-xml (all-data partname / template xml-content worksheet-content)
+  (setq valid-tables-data '())
+  (setq template (load-xml-template))
+  (setq worksheet-content "")
+  
+  (foreach worksheet-data all-data
+    (setq tables-data (cdr worksheet-data))
+    
+    (foreach table-data tables-data
+      (if (and table-data (> (length (cdr table-data)) 1)) ; MOZE 0 A NIE 1?
+        (progn
+          (setq has-panels nil)
+          (foreach row (cddr table-data)
+            (if (and row 
+                     (not (equal (car row) "SUMA"))
+                     (> (length row) 4)
+                     (nth 4 row)
+                     (> (atoi (nth 4 row)) 0))
+              (setq has-panels T)
+            )
+          )
+          
+          (if has-panels
+            (setq valid-tables-data (cons table-data valid-tables-data))
+          )
+        )
+      )
+    )
+    
+    (if (> (length valid-tables-data) 0)
+      (progn
+        (setq worksheet-xml (create-worksheet-xml (car worksheet-data) (reverse valid-tables-data) partname))
+        (setq worksheet-content (strcat worksheet-content worksheet-xml))
+      )
+    )
+  )
+  
+  (setq template-parts (vl-string-search "<Worksheet ss:Name=\"Tabela Paneli\">" template))
+  (if template-parts
+    (setq modified-template 
+          (strcat 
+            (substr template 1 template-parts) 
+            "%WORKSHEETS_CONTENT%"
+            "</Workbook>"
+          ))
+    (setq modified-template template)
+  )
+  
+  (setq xml-content (vl-string-subst worksheet-content "%WORKSHEETS_CONTENT%" modified-template))
+  
+  xml-content
+)
