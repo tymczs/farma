@@ -77,10 +77,10 @@
   (vl-remove-if '(lambda (x) (member (car x) keys)) lst1)
 )
 
-(defun process-panels (start-col / panels rec ilosc)
-  (setq panels (list-difference (sort-panels (get-blocks '("GBD PANEL") 50) nil) ***PANELE-NS***)
+(defun process-panels (start-col panels / panels rec ilosc)
+  (setq 
         rec nil ilosc 0)
-  (foreach panel (append panels ***PANELE-NS***)
+  (foreach panel panels
     (setq blk (car panel)
           oznaczenie (LM:vl-getattributevalue blk "OZNACZENIE")
           szerokosc  (fix (LM:getdynpropvalue blk "SZEROKOSC"))
@@ -96,7 +96,7 @@
 )
 
 
-(defun part-xml(start-col start-row)
+(defun part-xml(start-col start-row panels)
   (setq *last-row* (+ start-row -1))
   (addcolumn 100 start-col) (addcolumn 75 (+ start-col 1)) (addcolumn 75 (+ start-col 2)) (addcolumn 100 (+ start-col 3)) (addcolumn 40 (+ start-col 4))
   (addcolumn 30 (+ start-col 5)) (addcolumn 90 (+ start-col 6)) (addcolumn 60 (+ start-col 7)) (addcolumn 60 (+ start-col 8)) (addcolumn 60 (+ start-col 9))
@@ -134,7 +134,9 @@
     (addcell "OTWOR" s2 0 0 nil)
     (addcell "WODNY" s2 0 0 nil)
   (endrow)
-  (process-panels start-col)
+  
+  (process-panels start-col panels)
+  
   (setq *last-row* (1+ *last-row*))
   (addrow 60 *last-row*)
     (addcell "SUMA" s2 2 0 start-col)
@@ -152,7 +154,10 @@
   (setq s2 (addstyle "#2f383f" "Solid" "Arial" 12 "#c4f5f2" "Center" "Center"))
   (setq s3 (addstyle "#9eccdb" "Solid" "Arial" 14 "#000000" "Left" "Top"))
   
-  (part-xml 5 5)
+  (setq panels (list-difference (sort-panels (get-blocks '("GBD PANEL") 50) nil) ***PANELE-NS***))
+  (append panels ***PANELE-NS***)
+  
+  (part-xml 5 5 panels)
   
   (setq f (open (strcat (getpath) "test.xml") "w"))
   (if f

@@ -7,29 +7,30 @@
                (= (substr after-second-slash 1 2) "EI"))
         (if (= ops "0")
           (substr pnr 1 space-pos)
-          (strcat (substr pnr 1 (1+ space-pos)) "EI" ops)
+          (strcat (substr pnr 1 (1+ space-pos)) "   EI" ops)  ;; <--- tu zmiana
         )
         (progn
           (setq space-pos2 (vl-string-search "/" after-second-slash))
           (if space-pos2
             (if (= ops "0")
               (substr pnr 1 (+ space-pos 1 space-pos2))
-              (strcat (substr pnr 1 (+ space-pos 1 space-pos2 1)) "EI" ops)
+              (strcat (substr pnr 1 (+ space-pos 1 space-pos2 1)) "   EI" ops) ;; <--- tu zmiana
             )
             (if (= ops "0")
               pnr
-              (strcat pnr "/EI" ops)
+              (strcat pnr "   EI" ops)  ;; <--- tu zmiana
             )
           )
         )
       )
     )
     ((and (/= ops "0") (not space-pos))
-      (strcat pnr "/EI" ops)
+      (strcat pnr "   EI" ops) ;; <--- tu zmiana
     )
     (t pnr)
   )
 )
+
 
 (defun process-ns (pnr ops / space-pos space-pos2 after-first-slash)
   (setq space-pos (vl-string-search "/" pnr))

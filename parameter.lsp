@@ -322,7 +322,7 @@
       )
     )
   )
-  ; (print-panele-ns ***PANELE-NS***)
+  (print-panele-ns ***PANELE-NS***)
   (princ)
 )
 

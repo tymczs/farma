@@ -1,364 +1,447 @@
-;; XML CORE FUNCTIONS
+(defun load-xml-template (/ template-file template-content)
+  (setq template-file (base-path "xml-template.txt"))
 
-(defun wl (text file) (write-line text file))
-
-(defun write-xml-header (file)
-  (wl "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" file)
-  (wl "<?mso-application progid=\"Excel.Sheet\"?>" file)
-  (wl "<Workbook xmlns=\"urn:schemas-microsoft-com:office:spreadsheet\"" file)
-  (wl " xmlns:o=\"urn:schemas-microsoft-com:office:office\"" file)
-  (wl " xmlns:x=\"urn:schemas-microsoft-com:office:excel\"" file)
-  (wl " xmlns:ss=\"urn:schemas-microsoft-com:office:spreadsheet\">" file)
-)
-
-(defun write-xml-styles (file)
-  (wl "<Styles>" file)
-  (wl "<Style ss:ID=\"Default\" ss:Name=\"Normal\">" file)
-  (wl "  <Alignment ss:Vertical=\"Center\" ss:Horizontal=\"Center\"/>" file)
-  (wl "</Style>" file)
-  (wl "<Style ss:ID=\"ProjectTitle\">" file)
-  (wl "  <Alignment ss:Vertical=\"Center\" ss:Horizontal=\"Center\" ss:WrapText=\"1\"/>" file)
-  (wl "  <Font ss:Bold=\"1\" ss:Size=\"14\"/>" file)
-  (wl "  <Interior ss:Color=\"#E0E0E0\" ss:Pattern=\"Solid\"/>" file)
-  (wl "</Style>" file)
-  (wl "<Style ss:ID=\"ColorStyle\">" file)
-  (wl "  <Alignment ss:Vertical=\"Center\" ss:Horizontal=\"Center\" ss:WrapText=\"1\"/>" file)
-  (wl "  <Font ss:Bold=\"1\" ss:Size=\"12\"/>" file)
-  (wl "  <Interior ss:Color=\"#F0F0F0\" ss:Pattern=\"Solid\"/>" file)
-  (wl "</Style>" file)
-  (wl "<Style ss:ID=\"PanelType\">" file)
-  (wl "  <Alignment ss:Vertical=\"Center\" ss:Horizontal=\"Center\" ss:WrapText=\"1\"/>" file)
-  (wl "  <Font ss:Bold=\"1\" ss:Size=\"12\"/>" file)
-  (wl "  <Interior ss:Color=\"#D0D0D0\" ss:Pattern=\"Solid\"/>" file)
-  (wl "</Style>" file)
-  (wl "<Style ss:ID=\"Header\">" file)
-  (wl "  <Alignment ss:Vertical=\"Center\" ss:Horizontal=\"Center\" ss:WrapText=\"1\"/>" file)
-  (wl "  <Font ss:Bold=\"1\" ss:Size=\"10\"/>" file)
-  (wl "  <Interior ss:Color=\"#C0C0C0\" ss:Pattern=\"Solid\"/>" file)
-  (wl "</Style>" file)
-  (wl "<Style ss:ID=\"DefaultCellF\">" file)
-  (wl "  <Alignment ss:Vertical=\"Center\" ss:Horizontal=\"Center\"/>" file)
-  (wl "  <Interior ss:Color=\"#F8F8F8\" ss:Pattern=\"Solid\"/>" file)
-  (wl "</Style>" file)
-  (wl "<Style ss:ID=\"DefaultCellS\">" file)
-  (wl "  <Alignment ss:Vertical=\"Center\" ss:Horizontal=\"Center\"/>" file)
-  (wl "  <Interior ss:Color=\"#FFFFFF\" ss:Pattern=\"Solid\"/>" file)
-  (wl "</Style>" file)
-  (wl "<Style ss:ID=\"Sum\">" file)
-  (wl "  <Alignment ss:Vertical=\"Center\" ss:Horizontal=\"Center\"/>" file)
-  (wl "  <Font ss:Bold=\"1\" ss:Size=\"12\"/>" file)
-  (wl "  <Interior ss:Color=\"#FFE0E0\" ss:Pattern=\"Solid\"/>" file)
-  (wl "</Style>" file)
-  (wl "<Style ss:ID=\"SumCell\">" file)
-  (wl "  <Alignment ss:Vertical=\"Center\" ss:Horizontal=\"Center\"/>" file)
-  (wl "  <Font ss:Bold=\"1\" ss:Size=\"12\"/>" file)
-  (wl "  <Interior ss:Color=\"#FFE0E0\" ss:Pattern=\"Solid\"/>" file)
-  (wl "</Style>" file)
-  (wl "</Styles>" file)
-)
-
-(defun write-worksheet-start (file name expanded-rows)
-  (wl (strcat " <Worksheet ss:Name=\"" name "\">") file)
-  (wl (strcat "  <Table ss:ExpandedColumnCount=\"100\" ss:ExpandedRowCount=\"" (itoa expanded-rows) "\">") file)
-)
-
-(defun write-column-widths (file widths)
-  (foreach width widths
-    (wl (strcat "   <Column ss:Width=\"" (itoa width) "\"/>") file)
+  (setq file (open template-file "r"))
+  (setq template-content "")
+  (while (setq line (read-line file))
+    (setq template-content (strcat template-content line "\n"))
   )
+  (close file)
+  template-content
 )
 
-(defun write-row-start (file index height)
-  (if index
-    (wl (strcat "   <Row ss:Index=\"" (itoa index) "\" ss:Height=\"" (itoa height) "\">") file)
-    (wl (strcat "   <Row ss:Height=\"" (itoa height) "\">") file)
+(defun create-table-xml (panel-type model-type data row-number partname / table-content row-num
+                          project-name color-code panel-type-desc first-data-row last-data-row height-values sheet-type-desc frame-type-desc row-style-id)
+  (setq project-name (strcat (extract-project-name-from-filename) partname))
+  (setq color-code "RAL 9010 MAT")
+  
+  (setq panel-type-desc (strcat "Panele systemowe GBD-" panel-type " " model-type ))
+  (setq sheet-type-desc (strcat "Blachy do paneli systemowych GBD-" panel-type " " model-type ))
+  (setq frame-type-desc (strcat "Ramki do paneli systemowych GBD-" panel-type " " model-type ))
+  
+  (setq table-content "")
+  (setq empty-cell "   <Cell ss:StyleID=\"Default\"><Data ss:Type=\"String\"></Data></Cell>\n")
+  
+  (defun add-content (s)
+    (setq table-content (strcat table-content s))
   )
-)
 
-(defun write-row-end (file)
-  (wl "   </Row>" file)
-)
+  (add-content (strcat "   <Row ss:Index=\"" (itoa row-number) "\" ss:Height=\"40\">\n"))
+  (add-content "   <Cell ss:StyleID=\"ProjectTitle\" ss:MergeAcross=\"3\">\n")
+  (add-content (strcat "   <Data ss:Type=\"String\">" project-name "</Data>\n"))
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:StyleID=\"ColorStyle\" ss:MergeAcross=\"10\" ss:MergeDown=\"2\">\n")
+  (add-content (strcat "   <Data ss:Type=\"String\">" color-code "</Data>\n"))
+  (add-content "   </Cell>\n")
+  (add-content empty-cell)
+  (add-content empty-cell)
+  (add-content "   <Cell ss:StyleID=\"ProjectTitle\" ss:MergeAcross=\"3\">\n")
+  (add-content (strcat "   <Data ss:Type=\"String\">" project-name "</Data>\n"))
+  (add-content "   </Cell>\n")
+  (add-content empty-cell)
+  (add-content "   <Cell ss:StyleID=\"ProjectTitle\" ss:MergeAcross=\"3\">\n")
+  (add-content (strcat "   <Data ss:Type=\"String\">" project-name "</Data>\n"))
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:Index=\"27\" ss:StyleID=\"ColorStyle\" ss:MergeAcross=\"6\" ss:MergeDown=\"2\">\n")
+  (add-content (strcat "   <Data ss:Type=\"String\">" color-code "</Data>\n"))
+  (add-content "   </Cell>\n")
+  (add-content "   </Row>\n")
 
-(defun write-cell (file style data-type value index merge-across merge-down formula)
-  (setq cell-str "    <Cell")
-  (if index (setq cell-str (strcat cell-str " ss:Index=\"" (itoa index) "\"")))
-  (if style (setq cell-str (strcat cell-str " ss:StyleID=\"" style "\"")))
-  (if merge-across (setq cell-str (strcat cell-str " ss:MergeAcross=\"" (itoa merge-across) "\"")))
-  (if merge-down (setq cell-str (strcat cell-str " ss:MergeDown=\"" (itoa merge-down) "\"")))
-  (if formula (setq cell-str (strcat cell-str " ss:Formula=\"" formula "\"")))
-  (setq cell-str (strcat cell-str ">"))
-  (wl cell-str file)
-  (wl (strcat "     <Data ss:Type=\"" data-type "\">" (encode-polish-chars (vl-string-translate "\n" "&#10;" value)) "</Data>") file)
-  (wl "    </Cell>" file)
-)
+  (add-content (strcat "   <Row ss:Index=\"" (itoa (+ 1 row-number)) "\" ss:Height=\"20\">\n"))
+  (add-content "   <Cell ss:StyleID=\"PanelType\" ss:MergeAcross=\"3\" ss:MergeDown=\"1\">\n")
+  (add-content (strcat "   <Data ss:Type=\"String\">" panel-type-desc "</Data>\n"))
+  (add-content "    </Cell>\n")
+  (add-content "   <Cell ss:Index=\"18\" ss:StyleID=\"PanelType\" ss:MergeAcross=\"3\" ss:MergeDown=\"1\">\n")
+  (add-content (strcat "   <Data ss:Type=\"String\">" sheet-type-desc "</Data>\n"))
+  (add-content "    </Cell>\n")
+  (add-content "   <Cell ss:Index=\"23\" ss:StyleID=\"PanelType\" ss:MergeAcross=\"3\" ss:MergeDown=\"1\">\n")
+  (add-content (strcat "   <Data ss:Type=\"String\">" frame-type-desc "</Data>\n"))
+  (add-content "    </Cell>\n")
+  (add-content "   </Row>\n")
 
-(defun write-empty-cell (file style)
-  (wl (strcat "   <Cell ss:StyleID=\"" style "\"><Data ss:Type=\"String\"></Data></Cell>") file)
-)
-
-(defun write-table-end (file)
-  (wl "  </Table>" file)
-)
-
-(defun write-worksheet-end (file)
-  (wl " </Worksheet>" file)
-)
-
-(defun write-xml-footer (file)
-  (wl "</Workbook>" file)
-)
-
-
-;; BUSINESS LOGIC LAYER
-
-(defun get-cell-style (is-sum-row row-style-id)
-  (cond
-    (is-sum-row "Default")
-    ((= (rem row-style-id 2) 0) "DefaultCellF")
-    (t "DefaultCellS")
-  )
-)
-
-(defun get-formula (col-index)
-  (cond
-    ((= col-index 6) "=RC[-3]*RC[-2]")
-    ((= col-index 12) "=(RC[-11]+RC[-10])*2*RC[-8]/1000")
-    ((= col-index 13) "=RC[-11]*RC[-9]/1000*2")
-    ((= col-index 14) "=RC[-13]*RC[-10]/1000*2")
-    (t nil)
-  )
-)
-
-(defun create-sum-formula (first-row last-row column)
-  (strcat "=SUM(R" (itoa first-row) "C" column ":R" (itoa last-row) "C" column ")")
-)
-
-(defun write-table-headers (file panel-type model-type)
   (setq headers-panel '("Oznaczenie" "Szerokość [mm]" "Wysokość [mm]" 
-                        "Powierzchnia [m2]" "Ilość [szt.]" "Spr." 
-                        "Łączna powierzchnia [m2]" "UWAGI" "" "" "" "" "Obwód [m]" "Piony [m]" 
-                        "Poziomy1x [m]"))
+                  "Powierzchnia [m2]" "Ilość [szt.]" "Spr." 
+                  "Łączna powierzchnia [m2]" "UWAGI" "" "" "" "" "Obwód [m]" "Piony [m]" 
+                  "Poziomy1x [m]"
+                )
+  )
   (setq headers-sheet '("Oznaczenie" "Szerokość [mm]" "Wysokość [mm]" "Ilość [szt.]"))
-  (setq headers-frame '("Oznaczenie" "Szerokość [mm]" "Ilość [szt.]" "Wysokość [mm]" "Ilość [szt.]" "Ilość ramek [szt.]" "UWAGI" "" "" "" ""))
+  (setq headers-frame '("Oznaczenie" "Szerokość [mm]" "Ilość [szt.]" "Wysokość [mm]" "Ilość [szt.]" "Ilość ramek [szt.]" "UWAGI" "" "" "" "" ))
   
-  (foreach header headers-panel
+  (add-content (strcat "   <Row ss:Index=\"" (itoa (+ 3 row-number)) "\" ss:Height=\"30\">\n"))
+
+  (defun add-header-cell (header-text)
     (cond
-      ((equal header "UWAGI")
-       (write-cell file "Header" "String" header nil 4 nil nil))
-      ((equal header "")
-       nil)
+      ((equal header-text "UWAGI")
+      (strcat "    <Cell ss:StyleID=\"Header\" ss:MergeAcross=\"4\">\n"
+              "     <Data ss:Type=\"String\">"
+              (encode-polish-chars (vl-string-translate "\n" "&#10;" header-text))
+              "</Data>\n"
+              "    </Cell>\n"))
+      ((equal header-text "")
+      "")
       (t
-       (write-cell file "Header" "String" header nil nil 1 nil))
+      (strcat "    <Cell ss:StyleID=\"Header\" ss:MergeDown=\"1\">\n"
+              "     <Data ss:Type=\"String\">"
+              (encode-polish-chars (vl-string-translate "\n" "&#10;" header-text))
+              "</Data>\n"
+              "    </Cell>\n"))
     )
   )
-  
-  (write-cell file "Header" "String" (nth 0 headers-sheet) 18 nil 1 nil)
+
+  (defun add-index-header-cell (index header-text)
+    (cond
+      ((equal header-text "UWAGI")
+      (strcat "    <Cell ss:Index=\"" (itoa index) "\" ss:StyleID=\"Header\" ss:MergeAcross=\"4\">\n" 
+              "     <Data ss:Type=\"String\">"
+              (encode-polish-chars (vl-string-translate "\n" "&#10;" header-text))
+              "</Data>\n"
+              "    </Cell>\n"))
+      ((equal header-text "")
+      "")
+      (t
+      (strcat "    <Cell ss:Index=\"" (itoa index) "\" ss:StyleID=\"Header\" ss:MergeDown=\"1\">\n"
+              "     <Data ss:Type=\"String\">"
+              (encode-polish-chars (vl-string-translate "\n" "&#10;" header-text))
+              "</Data>\n"
+              "    </Cell>\n"))
+    )
+  )
+
+  (foreach header headers-panel 
+    (add-content (strcat (add-header-cell header)))
+  )
+
+  (add-content (strcat (add-index-header-cell 18 (nth 0 headers-sheet))))
+
   (foreach header (cdr headers-sheet)
-    (cond
-      ((equal header "")
-       nil)
-      (t
-       (write-cell file "Header" "String" header nil nil 1 nil))
-    )
+    (add-content (strcat (add-header-cell header)))
   )
-  
-  (write-cell file "Header" "String" (nth 0 headers-frame) 23 nil 1 nil)
+
+  (add-content (strcat (add-index-header-cell 23 (nth 0 headers-frame))))
+
   (foreach header (cdr headers-frame)
-    (cond
-      ((equal header "")
-       nil)
-      (t
-       (write-cell file "Header" "String" header nil nil 1 nil))
-    )
+    (add-content (strcat (add-header-cell header)))
   )
-)
 
-(defun write-project-row (file project-name color-code row-number)
-  (write-row-start file row-number 40)
-  (write-cell file "ProjectTitle" "String" project-name nil 3 nil nil)
-  (write-cell file "ColorStyle" "String" color-code nil 10 2 nil)
-  (write-empty-cell file "Default")
-  (write-empty-cell file "Default")
-  (write-cell file "ProjectTitle" "String" project-name nil 3 nil nil)
-  (write-empty-cell file "Default")
-  (write-cell file "ProjectTitle" "String" project-name nil 3 nil nil)
-  (write-cell file "ColorStyle" "String" color-code 27 6 2 nil)
-  (write-row-end file)
-)
-
-(defun write-panel-type-row (file panel-type-desc sheet-type-desc frame-type-desc row-number)
-  (write-row-start file row-number 20)
-  (write-cell file "PanelType" "String" panel-type-desc nil 3 1 nil)
-  (write-cell file "PanelType" "String" sheet-type-desc 18 3 1 nil)
-  (write-cell file "PanelType" "String" frame-type-desc 23 3 1 nil)
-  (write-row-end file)
-)
-
-(defun write-main-headers-row (file panel-type model-type row-number)
-  (write-row-start file row-number 30)
-  (write-table-headers file panel-type model-type)
-  (write-row-end file)
-)
-
-(defun write-sub-headers-row (file row-number)
-  (write-row-start file row-number 50)
-  (write-cell file "Header" "String" "WG RYS" 8 nil nil nil)
-  (write-cell file "Header" "String" "PESZLE" nil nil nil nil)
-  (write-cell file "Header" "String" "WZMOC" nil nil nil nil)
-  (write-cell file "Header" "String" "OTWOR" nil nil nil nil)
-  (write-cell file "Header" "String" "WODNY" nil nil nil nil)
-  (write-cell file "Header" "String" "WG RYS" 29 nil nil nil)
-  (write-cell file "Header" "String" "PESZLE" nil nil nil nil)
-  (write-cell file "Header" "String" "WZMOC" nil nil nil nil)
-  (write-cell file "Header" "String" "OTWOR" nil nil nil nil)
-  (write-cell file "Header" "String" "WODNY" nil nil nil nil)
-  (write-row-end file)
-)
-
-(defun write-data-row (file row is-sum-row row-style-id first-data-row last-data-row)
-  (write-row-start file nil 50)
-  (setq col-index 0)
+  (add-content (strcat "   </Row>\n"))
+  (add-content (strcat "   <Row ss:Index=\"" (itoa (+ 4 row-number)) "\" ss:Height=\"50\">\n"))
+  (add-content "   <Cell ss:Index=\"8\" ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">WG RYS</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">PESZLE</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">WZMOC</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">OTWOR</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">WODNY</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:Index=\"29\" ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">WG RYS</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">PESZLE</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">WZMOC</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">OTWOR</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   <Cell ss:StyleID=\"Header\">\n")
+  (add-content "     <Data ss:Type=\"String\">WODNY</Data>\n")
+  (add-content "   </Cell>\n")
+  (add-content "   </Row>\n")
+  (setq data-rows (cdr data))
+  (setq first-data-row (+ 5 row-number))
+  (setq last-data-row (+ first-data-row (- (length data-rows) 2)))
+  (setq row-index 5)
+  (setq row-style-id 0)
   
-  (foreach cell row
-    (setq style (get-cell-style is-sum-row row-style-id))
-    (setq formula (get-formula col-index))
+  (foreach row data-rows 
+    (setq is-sum-row (equal (car row) "SUMA"))
+    (add-content (strcat "   <Row ss:Index=\"" (itoa (+ row-index row-number)) "\" ss:Height=\"50\">\n"))
+    (setq col-index 0)
+    (setq width-value nil)
+    (setq height-value nil)
     
-    (cond
-      ((and is-sum-row (= col-index 0))
-       (write-cell file "Sum" "String" "SUMA" nil 2 nil nil)
-       (setq col-index (+ col-index 2)))
-      
-      ((and is-sum-row (= col-index 3))
-       (write-cell file style "String" "" nil nil nil nil))
-      
-      ((and is-sum-row (member col-index '(4 6 12 13 14 20 23)))
-       (setq sum-formula (create-sum-formula first-data-row last-data-row 
-                           (if (= col-index 23) "28" (itoa (1+ col-index)))))
-       (write-cell file "SumCell" "Number" cell nil nil nil sum-formula))
-      
-      ((and is-sum-row (= col-index 17))
-       (write-cell file "Sum" "String" "SUMA" (+ col-index 1) 2 nil nil)
-       (setq col-index (+ col-index 2)))
-      
-      ((and is-sum-row (= col-index 22))
-       (write-cell file "Sum" "String" "SUMA" (+ col-index 1) 4 nil nil))
-      
-      ((and (not is-sum-row) (= col-index 3))
-       (write-cell file style "Number" cell nil nil nil "=(RC[-2]*RC[-1])/1000000"))
-      
-      ((and formula (not is-sum-row))
-       (write-cell file style "Number" cell nil nil nil formula))
-      
-      ((or (equal cell "0") (and (numberp (read cell)) (= (type (read cell)) 'INT)))
-       (write-cell file style "Number" cell nil nil nil nil))
-      
-      (t
-       (write-cell file style "String" cell nil nil nil nil))
+    (defun get-cell-style ()
+      (if is-sum-row
+          "Default"
+          (if (= (rem row-style-id 2) 0) "DefaultCellF" "DefaultCellS")
+      )
     )
-    (setq col-index (1+ col-index))
+    
+    (defun add-cell-default (style data-type value)
+      (strcat "    <Cell ss:StyleID=\"" (if (equal style "Default") (get-cell-style) style) "\">\n"
+              "     <Data ss:Type=\"" data-type "\">" value "</Data>\n"
+              "    </Cell>\n")
+    )
+
+    (defun add-cell-formula (style data-type value formula)
+      (strcat "    <Cell ss:StyleID=\"" (if (equal style "Default") (get-cell-style) style) "\" ss:Formula=\"" formula "\">\n"
+              "     <Data ss:Type=\"" data-type "\">" value "</Data>\n"
+              "    </Cell>\n")
+    )
+
+    (defun add-sum-formula (first-row last-row column)
+      (strcat "=SUM(R" (itoa first-row) "C" column ":R" (itoa last-row) "C" column ")")
+    )
+
+    (defun add-merged-cell (style value merge-across)
+      (strcat "    <Cell ss:StyleID=\"" (if (equal style "Default") (get-cell-style) style) "\" ss:MergeAcross=\"" merge-across "\">\n"
+              "     <Data ss:Type=\"String\">" value "</Data>\n"
+              "    </Cell>\n")
+    )
+
+    (defun add-indexed-cell (index style data-type value)
+      (strcat "    <Cell ss:Index=\"" (itoa index) "\" ss:StyleID=\"" (if (equal style "Default") (get-cell-style) style) "\">\n"
+              "     <Data ss:Type=\"" data-type "\">" value "</Data>\n"
+              "    </Cell>\n")
+    )
+
+    (defun add-indexed-cell-no-style (index data-type value)
+      (strcat "    <Cell ss:Index=\"" (itoa index) "\" ss:StyleID=\"" (get-cell-style) "\">\n"
+              "     <Data ss:Type=\"" data-type "\">" value "</Data>\n"
+              "    </Cell>\n")
+    )
+    
+    (defun add-indexed-cell-with-merge (index style data-type value merge-across)
+      (strcat "    <Cell ss:Index=\"" (itoa index) "\" ss:StyleID=\"" (if (equal style "Default") (get-cell-style) style) "\" ss:MergeAcross=\"" merge-across "\">\n"
+        "     <Data ss:Type=\"" data-type "\">" value "</Data>\n"
+        "    </Cell>\n")
+    )
+    
+    (defun get-formula (col-index)
+      (cond
+        ((= col-index 6) "=RC[-3]*RC[-2]")
+        ((= col-index 12) "=(RC[-11]+RC[-10])*2*RC[-8]/1000")
+        ((= col-index 13) "=RC[-11]*RC[-9]/1000*2")
+        ((= col-index 14) "=RC[-13]*RC[-10]/1000*2")
+      )
+    )
+    
+    (foreach cell row
+      (cond
+        
+        ((and is-sum-row (= col-index 0))
+        (add-content (strcat (add-merged-cell "Sum" "SUMA" "2")))
+        (setq col-index (+ col-index 2)))
+        
+        ((and is-sum-row (= col-index 3))
+        (add-content (strcat (add-cell-formula "Default" "String" "" ""))))
+              
+        ((and is-sum-row (member col-index '(4 6 12 13 14 20 23)))
+        (add-content (strcat 
+          (add-cell-formula "SumCell" "Number" cell 
+            (add-sum-formula first-data-row last-data-row 
+              (if (= col-index 23) "28" (itoa (1+ col-index))))))))
+        
+        ((and is-sum-row (= col-index 17))
+        (add-content (strcat 
+          (add-indexed-cell-with-merge (+ col-index 1) "Sum" "String" "SUMA" "2")))
+        (setq col-index (+ col-index 2)))
+        
+        ((and is-sum-row (= col-index 22))
+        (add-content (strcat 
+          (add-indexed-cell-with-merge (+ col-index 1) "Sum" "String" "SUMA" "4"))))
+        
+        ((member col-index '(1 2))
+        (set (if (= col-index 1) 'width-value 'height-value) cell)
+        (add-content (strcat 
+          (add-cell-default "Default" "Number" cell))))
+        
+        ((and (not is-sum-row) (= col-index 3))
+          (add-content (strcat 
+            (add-cell-formula "Default" "Number" cell "=(RC[-2]*RC[-1])/1000000")))
+        )
+        ((member col-index '(6 12 13 14))
+          (add-content (strcat 
+            (add-cell-formula "Default" "Number" cell (get-formula col-index)))))
+        ((or (= cell "0") 
+            (and (numberp (read cell)) (= (type (read cell)) 'INT)))
+          (add-content (strcat (add-cell-default "Default" "Number" cell)))
+        )
+        (t
+          (add-content (strcat 
+            (add-cell-default "Default" "String" (encode-polish-chars (vl-string-translate "\n" "&#10;" cell)))))
+        )
+      )
+      (setq col-index (1+ col-index))
+    )
+    
+    (defun add-detail-entries (id width height count)
+      (strcat 
+        (add-indexed-cell-no-style 18 "String" id)
+        (add-cell-formula "Default" "Number" "" "=RC[-17]")        
+        (add-cell-formula "Default" "Number" "" "=RC[-17]")
+        (add-cell-formula "Default" "Number" "" "=RC[-16]*2")
+      )
+    )
+    
+    (defun add-frame-entries (id width height count frame-count)
+      (setq width-offset (if (vl-string-search "EI30" (strcase id)) -2 -44))
+      (setq height-offset (if (vl-string-search "EI30" (strcase id)) -2 -44))
+      
+      (strcat
+        (add-indexed-cell-no-style 23 "String" id)
+        (add-cell-formula "Default" "Number" "" (strcat "=RC[-22]" (itoa width-offset)))
+        (add-cell-formula "Default" "Number" "" "=RC[-20]*2")
+        (add-cell-formula "Default" "Number" "" (strcat "=RC[-23]" (itoa height-offset)))
+        (add-cell-formula "Default" "Number" "" "=RC[-22]*2")
+        (add-cell-formula "Default" "Number" "" "=RC[-23]") 
+        (add-cell-default "Default" "String" (nth 7 row))
+        (add-cell-default "Default" "String" (nth 8 row))
+        (add-cell-default "Default" "String" (nth 9 row))
+        (add-cell-default "Default" "String" (nth 10 row))
+        (add-cell-default "Default" "String" (nth 11 row))
+      )
+    )
+
+    (if (and (not is-sum-row) width-value height-value)
+      (progn
+        (setq sheet-count (* 2 (atoi (nth 4 row))))
+        (add-content (strcat (add-detail-entries (car row) width-value height-value sheet-count)))
+        (setq frame-count (* 2 (atoi (nth 4 row))))
+        (add-content (strcat (add-frame-entries (car row) width-value height-value frame-count (nth 4 row))))
+      )
+    )
+    
+    (add-content (strcat "   </Row>\n"))
+    (setq row-index (1+ row-index))
+    (if (not is-sum-row) (setq row-style-id (1+ row-style-id)))
   )
+
+  table-content
+)
+
+(defun create-worksheet-xml (panel-type tables-data partname / worksheet-xml tables-content row-number suma-rows-count)
+  (setq column-widths '(100 75 75 90 40 30 90 62 62 62 62 62 60 60 60 12 12 100 75 75 50 12 100 75 50 75 50 50 62 62 62 62 62))
   
-  (if (and (not is-sum-row) (> (length row) 4))
+  (setq tables-content "")
+  (setq row-number 1)
+  (setq suma-rows-count '())
+  
+  (foreach table-data tables-data
     (progn
-      (setq width-value (nth 1 row))
-      (setq height-value (nth 2 row))
-      (setq count-value (nth 4 row))
+      (setq panel-subtype (car table-data))
+      (setq data (cdr table-data))
       
-      (write-cell file style "String" (car row) 18 nil nil nil)
-      (write-cell file style "Number" "" nil nil nil "=RC[-17]")
-      (write-cell file style "Number" "" nil nil nil "=RC[-17]")
-      (write-cell file style "Number" "" nil nil nil "=RC[-16]*2")
+      (setq real-data-count 0)
+      (foreach row (cdr data)
+        (if (and (not (equal (car row) "SUMA")) 
+                 (> (length row) 4) 
+                 (nth 4 row)
+                 (> (atoi (nth 4 row)) 0))
+          (setq real-data-count (1+ real-data-count))
+        )
+      )
       
-      (setq width-offset (if (vl-string-search "EI30" (strcase (car row))) -2 -44))
-      (setq height-offset (if (vl-string-search "EI30" (strcase (car row))) -2 -44))
-      
-      (write-cell file style "String" (car row) 23 nil nil nil)
-      (write-cell file style "Number" "" nil nil nil (strcat "=RC[-22]" (itoa width-offset)))
-      (write-cell file style "Number" "" nil nil nil "=RC[-20]*2")
-      (write-cell file style "Number" "" nil nil nil (strcat "=RC[-23]" (itoa height-offset)))
-      (write-cell file style "Number" "" nil nil nil "=RC[-22]*2")
-      (write-cell file style "Number" "" nil nil nil "=RC[-23]")
-      
-      (if (> (length row) 7)
+      (if (> real-data-count 0)
         (progn
-          (write-cell file style "String" (nth 7 row) nil nil nil nil)
-          (write-cell file style "String" (nth 8 row) nil nil nil nil)
-          (write-cell file style "String" (nth 9 row) nil nil nil nil)
-          (write-cell file style "String" (nth 10 row) nil nil nil nil)
-          (write-cell file style "String" (nth 11 row) nil nil nil nil)
+          (setq table-xml (create-table-xml panel-subtype panel-type data row-number partname))
+          (setq tables-content (strcat tables-content table-xml))
+          
+          (foreach row data
+            (if (equal (car row) "SUMA")
+              (setq suma-rows-count (cons row-number suma-rows-count))
+            )
+            (setq row-number (1+ row-number))
+          )
+          
+          (setq row-number (+ row-number 10))
         )
       )
     )
   )
   
-  (write-row-end file)
+  (if (> (strlen tables-content) 0)
+    (progn
+      (setq tables-content (add-total-sum-row tables-content row-number suma-rows-count))
+      (setq worksheet-xml 
+        (strcat 
+          " <Worksheet ss:Name=\"Panele " panel-type "\">\n"
+          "  <Table ss:ExpandedColumnCount=\"100\" ss:ExpandedRowCount=\"" (itoa (+ row-number 10)) "\">\n"
+          (apply 'strcat (mapcar '(lambda (width) (strcat "   <Column ss:Width=\"" (itoa width) "\"/>\n")) column-widths))
+          tables-content
+          "  </Table>\n"
+          " </Worksheet>\n"
+        )
+      )
+    )
+    (setq worksheet-xml "")
+  )
+
+  worksheet-xml
 )
 
-(defun write-total-sum-row (file row-number suma-rows-count)
+(defun add-total-sum-row (tables-content row-number suma-rows-count / total-sum-row)
   (setq sum-columns '(5 7 13 14 15 21 28))
   
-  (defun create-total-sum-formula (column-num)
+  (defun create-sum-formula (column-num)
     (strcat "=SUM(" 
       (apply 'strcat 
         (mapcar '(lambda (row) (strcat "R" (itoa (+ row 4)) "C" (itoa column-num) ",")) suma-rows-count)
       ) "0)")
   )
   
-  (setq sum-formulas (mapcar 'create-total-sum-formula sum-columns))
+  (setq sum-formulas (mapcar 'create-sum-formula sum-columns))
   
-  (write-row-start file row-number 60)
-  (write-cell file "Sum" "String" "TOTALNA SUMA" nil 2 nil nil)
-  (write-empty-cell file "Default")
-  (write-cell file "SumCell" "Number" "0" nil nil nil (nth 0 sum-formulas))
-  (write-empty-cell file "Default")
-  (write-cell file "SumCell" "Number" "0" nil nil nil (nth 1 sum-formulas))
-  (write-empty-cell file "Default")
-  (write-empty-cell file "Default")
-  (write-empty-cell file "Default")
-  (write-empty-cell file "Default")
-  (write-empty-cell file "Default")
-  (write-cell file "SumCell" "Number" "0" nil nil nil (nth 2 sum-formulas))
-  (write-cell file "SumCell" "Number" "0" nil nil nil (nth 3 sum-formulas))
-  (write-cell file "SumCell" "Number" "0" nil nil nil (nth 4 sum-formulas))
-  (write-cell file "Sum" "String" "TOTALNA SUMA" 18 2 nil nil)
-  (write-cell file "SumCell" "Number" "0" nil nil nil (nth 5 sum-formulas))
-  (write-cell file "Sum" "String" "TOTALNA SUMA" 23 4 nil nil)
-  (write-cell file "SumCell" "Number" "0" nil nil nil (nth 6 sum-formulas))
-  (write-row-end file)
+  (setq string-cell (strcat
+    "<Cell ss:StyleID=\"Default\">\n"
+    "     <Data ss:Type=\"String\"></Data>\n"
+    "    </Cell>\n"))
+
+  (setq total-sum-row
+    (strcat
+      "   <Row ss:Index=\"" (itoa row-number) "\" ss:Height=\"60\">\n"
+      "    <Cell ss:StyleID=\"Sum\" ss:MergeAcross=\"2\">\n"
+      "     <Data ss:Type=\"String\">TOTALNA SUMA</Data>\n"
+      "    </Cell>\n"
+      string-cell
+      "    <Cell ss:StyleID=\"SumCell\" ss:Formula=\"" (nth 0 sum-formulas) "\">\n"
+      "     <Data ss:Type=\"Number\">0</Data>\n"
+      "    </Cell>\n"
+      string-cell
+      "    <Cell ss:StyleID=\"SumCell\" ss:Formula=\"" (nth 1 sum-formulas) "\">\n"
+      "     <Data ss:Type=\"Number\">0</Data>\n"
+      "    </Cell>\n"
+      string-cell
+      string-cell
+      string-cell
+      string-cell
+      string-cell
+      "    <Cell ss:StyleID=\"SumCell\" ss:Formula=\"" (nth 2 sum-formulas) "\">\n"
+      "     <Data ss:Type=\"Number\">0</Data>\n"
+      "    </Cell>\n"
+      "    <Cell ss:StyleID=\"SumCell\" ss:Formula=\"" (nth 3 sum-formulas) "\">\n"
+      "     <Data ss:Type=\"Number\">0</Data>\n"
+      "    </Cell>\n"
+      "    <Cell ss:StyleID=\"SumCell\" ss:Formula=\"" (nth 4 sum-formulas) "\">\n"
+      "     <Data ss:Type=\"Number\">0</Data>\n"
+      "    </Cell>\n"
+      "    <Cell ss:Index=\"18\" ss:StyleID=\"Sum\" ss:MergeAcross=\"2\">\n"
+      "     <Data ss:Type=\"String\">TOTALNA SUMA</Data>\n"
+      "    </Cell>\n"
+      "    <Cell ss:StyleID=\"SumCell\" ss:Formula=\"" (nth 5 sum-formulas) "\">\n"
+      "     <Data ss:Type=\"Number\">0</Data>\n"
+      "    </Cell>\n"
+      "    <Cell ss:Index=\"23\" ss:StyleID=\"Sum\" ss:MergeAcross=\"4\">\n"
+      "     <Data ss:Type=\"String\">TOTALNA SUMA</Data>\n"
+      "    </Cell>\n"
+      "    <Cell ss:StyleID=\"SumCell\" ss:Formula=\"" (nth 6 sum-formulas) "\">\n"
+      "     <Data ss:Type=\"Number\">0</Data>\n"
+      "    </Cell>\n"
+      "   </Row>\n")
+  )  
+  (strcat tables-content total-sum-row)
 )
 
-(defun create-table-xml-new (file panel-type model-type data row-number partname)
-  (setq project-name (strcat (extract-project-name-from-filename) partname))
-  (setq color-code "RAL 9010 MAT")
-  (setq panel-type-desc (strcat "Panele systemowe GBD-" panel-type " " model-type))
-  (setq sheet-type-desc (strcat "Blachy do paneli systemowych GBD-" panel-type " " model-type))
-  (setq frame-type-desc (strcat "Ramki do paneli systemowych GBD-" panel-type " " model-type))
-  
-  (write-project-row file project-name color-code row-number)
-  (write-panel-type-row file panel-type-desc sheet-type-desc frame-type-desc (+ 1 row-number))
-  (write-main-headers-row file panel-type model-type (+ 3 row-number))
-  (write-sub-headers-row file (+ 4 row-number))
-  
-  (setq data-rows (cdr data))
-  (setq first-data-row (+ 5 row-number))
-  (setq last-data-row (+ first-data-row (- (length data-rows) 2)))
-  (setq row-style-id 0)
-  (setq suma-rows-count '())
-  (setq current-row (+ 5 row-number))
-  
-  (foreach row data-rows
-    (setq is-sum-row (equal (car row) "SUMA"))
-    (write-data-row file row is-sum-row row-style-id first-data-row last-data-row)
-    
-    (if is-sum-row
-      (setq suma-rows-count (cons current-row suma-rows-count))
-      (setq row-style-id (1+ row-style-id))
-    )
-    (setq current-row (1+ current-row))
-  )
-  
-  current-row
-)
 (defun create-multi-worksheet-xml (all-data partname / template xml-content worksheet-content)
   (setq valid-tables-data '())
   (setq template (load-xml-template))
